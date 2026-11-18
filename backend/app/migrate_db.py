@@ -1,12 +1,13 @@
-"""Copy the portal's database to another database (e.g. SQLite -> SQL Server).
+"""Copy the portal's database to another database (e.g. SQL Server -> PostgreSQL).
 
-    python -m app.migrate_db --to "mssql+pyodbc://@phm\\reportingsvr/AccessManagement?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate=yes"
+    python -m app.migrate_db --from "mssql+pyodbc://<user>:<password>@127.0.0.1:1433/AccessManagement?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate=yes" \
+                             --to "postgresql+psycopg://uam_app:<password>@127.0.0.1:5432/accessmanagement"
 
-Reads from DATABASE_URL (backend/.env, normally sqlite:///./uam.db) unless --from is given.
+Reads from DATABASE_URL (backend/.env) unless --from is given.
 - Creates the portal's tables in the target (the target database itself must already exist).
 - Refuses to run if any of those tables already has rows, so nothing is ever overwritten.
-- Copies every table in foreign-key order, keeping the IDs (SQL Server: IDENTITY_INSERT is handled
-  by SQLAlchemy), in one transaction: either everything is copied or nothing is.
+- Copies every table in foreign-key order, keeping the IDs, in one transaction: either everything is copied or
+  nothing is. On PostgreSQL it then moves each ID counter past the highest copied ID, so new rows don't collide.
 - Checks the row counts match.
 Then point DATABASE_URL at the target and restart the portal. The source database is not changed.
 """
@@ -14,7 +15,7 @@ Then point DATABASE_URL at the target and restart the portal. The source databas
 import argparse
 import sys
 
-from sqlalchemy import create_engine, func, inspect, select
+from sqlalchemy import create_engine, func, inspect, select, text
 
 from . import models  # noqa: F401  (registers the tables)
 from .config import settings
@@ -58,6 +59,15 @@ def main() -> None:
                 dst.execute(table.insert(), rows)
             counts[table.name] = len(rows)
             print(f"  {table.name:<22} {len(rows):>6} rows")
+        if target.dialect.name == "postgresql":
+            # The rows kept their IDs, but PostgreSQL's ID counters (sequences) didn't move: point each one past
+            # the highest copied ID, or the next new user, role or log entry would fail with "duplicate key".
+            for table in tables:
+                col = table.autoincrement_column
+                if col is not None:
+                    dst.execute(text(
+                        f"SELECT setval(pg_get_serial_sequence('{table.name}', '{col.name}'), "
+                        f"COALESCE((SELECT MAX({col.name}) FROM {table.name}), 0) + 1, false)"))
 
     with target.connect() as conn:
         wrong = {t.name: (counts[t.name], n) for t in tables

@@ -3,7 +3,9 @@ import tempfile
 
 _tmp = tempfile.mkdtemp()
 os.environ.update(
-    DATABASE_URL=f"sqlite:///{_tmp}/test.db",
+    # SQLite by default. To run against PostgreSQL, set TEST_DATABASE_URL to an EMPTY database, e.g.
+    # postgresql+psycopg://uam_app:<password>@127.0.0.1:5432/uam_test (the tests create their own tables and admin).
+    DATABASE_URL=os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{_tmp}/test.db",
     KEYS_DIR=f"{_tmp}/keys",
     ISSUER="http://testserver",
     FRONTEND_URL="http://testserver",

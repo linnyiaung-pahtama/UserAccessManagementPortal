@@ -11,3 +11,4 @@ examples/spa_demo/web/dist/
 .env
 backend/keys/
 *.db
+.env.pgtest

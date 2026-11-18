@@ -1,6 +1,7 @@
 from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Table, Unicode, UnicodeText, UniqueConstraint
+from sqlalchemy import (JSON, Boolean, Column, DateTime, ForeignKey, Index, Table, Unicode, UnicodeText,
+                        UniqueConstraint, func)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -55,6 +56,11 @@ class User(Base):
         return sorted({
             p.name for r in self.roles if r.application_id == application_id for p in r.permissions
         })
+
+
+# Usernames are unique whatever the capitals ("Mya" and "mya" can't both exist), as SQL Server enforced by itself;
+# PostgreSQL and SQLite compare text exactly, so the database gets an index on the lower-cased name.
+Index("uq_users_username_lower", func.lower(User.username), unique=True)
 
 
 class Application(Base):

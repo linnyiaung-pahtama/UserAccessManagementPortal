@@ -178,7 +178,7 @@ Endpoints:
 
 - Serve the portal over **HTTPS** on one domain, and set `ISSUER`, `FRONTEND_URL` to that URL and `COOKIE_SECURE=true`.
 - Build the UI (`npm run build`). FastAPI serves `frontend/dist` automatically when it exists, or you can serve it from your reverse proxy.
-- Use **SQL Server** (see *Moving to SQL Server* below) and add Alembic migrations before the schema changes. Today tables are created with `create_all`.
+- Use **PostgreSQL** (see *Moving to PostgreSQL* below) and add Alembic migrations before the schema changes. Today tables are created with `create_all`.
 - Keep `backend/keys/private.pem` secret and back it up. If it is lost, all systems' issued tokens become invalid.
 - Run uvicorn with `--proxy-headers` behind a proxy so audit IPs are correct.
 - Add login rate limiting / lockout, and consider MFA, or federating to Azure AD / Google Workspace if the company already uses one.
@@ -190,26 +190,37 @@ database (`LogCalculatorTest`, using `DWBI_USER` / `DWBI_PASSWORD` from LPC's `b
 *Logistics Price Calculator* system. Users keep their current LPC passwords (bcrypt hashes are copied), get
 `<username>@pahtama.com`, and LPC's `admin` becomes `lpc.admin`. Safe to re-run; see the script's docstring.
 
-## Moving to SQL Server
+## Moving to PostgreSQL
 
-Target: `phm\reportingsvr`, database `AccessManagement`, Windows authentication. Needs the
-*ODBC Driver 18 for SQL Server* and `pyodbc` (in `requirements.txt`). Run from `backend/`, on the company
-network (or VPN), as a Windows account that may create tables in `AccessManagement`:
+The portal runs on **PostgreSQL** (driver `psycopg`, in `requirements.txt`). SQLite (the default
+`sqlite:///./uam.db`) still works for local development and the tests. SQL Server is only read from: by
+`migrate_db` when moving the data out of it, and by `import_lpc` (LPC's own database), which is why `pyodbc` stays.
 
+**Settings** in `backend/.env`:
+```
+DATABASE_URL=postgresql+psycopg://127.0.0.1:5432/accessmanagement
+DATABASE_USER=uam_app
+DATABASE_PASSWORD=<the login's password>
+```
+`DATABASE_USER` / `DATABASE_PASSWORD` are added to a URL that has no user of its own, so the password needs no
+URL-encoding. The login should own the database (it creates the tables on first start).
+
+**Moving the data** (run from `backend/`):
 1. **Stop the portal** so nothing changes during the copy.
-2. **Copy the data** (creates the tables; refuses if they already contain data; the SQLite file is not changed):
-   ```powershell
-   .\.venv\Scripts\python -m app.migrate_db --to "mssql+pyodbc://@phm\reportingsvr/AccessManagement?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate=yes"
+2. **Copy** into an *empty* PostgreSQL database. It creates the portal's tables, refuses if they already contain
+   data, copies every row keeping the IDs, moves PostgreSQL's ID counters past them, and checks the row counts.
+   The source is not changed.
+   ```bash
+   .venv/bin/python -m app.migrate_db \
+     --from "mssql+pyodbc://<user>:<password>@<server>:1433/AccessManagement?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate=yes" \
+     --to "postgresql+psycopg://uam_app:<password>@127.0.0.1:5432/accessmanagement"
    ```
-3. **Point the portal at it:** set the same URL as `DATABASE_URL` in `backend/.env`.
-4. **Start the portal** and sign in. Keep `uam.db` as a backup until you're happy.
+   (Passwords with special characters must be URL-encoded inside these URLs.)
+3. **Point the portal at it** with the settings above, then **start it** and sign in. Keep the old database
+   until you're happy; switching back is just the old `DATABASE_URL` and a restart.
 
 Notes:
-- **Authentication:** set `DATABASE_USER` and `DATABASE_PASSWORD` in `backend/.env` to use a SQL Server login
-  (the password needs no URL-encoding there). Leave both empty for **Windows authentication** as the account
-  running the portal; when it runs as a service, that service account then needs access to `AccessManagement`.
-  The login needs read/write on the portal's tables (e.g. `db_datareader` + `db_datawriter`), plus permission to
-  create tables the first time.
-- `TrustServerCertificate=yes` accepts the server's certificate without checking it (common for internal servers
-  with self-signed certificates). Remove it once the server has a trusted certificate.
-- Text columns are `NVARCHAR`, so names in any script (e.g. Myanmar) are stored correctly.
+- **Capitals in usernames don't matter**, as on SQL Server: sign-in compares lower-cased names, and a unique index
+  on `lower(username)` stops `Mya` and `mya` from both existing. Emails are stored lower-case.
+- **Tests on PostgreSQL:** `TEST_DATABASE_URL=postgresql+psycopg://…/uam_test pytest` runs them against an empty
+  PostgreSQL database instead of SQLite.

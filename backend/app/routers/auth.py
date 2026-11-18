@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from sqlalchemy import or_, select, true
+from sqlalchemy import func, or_, select, true
 from sqlalchemy.orm import Session as DbSession
 
 from ..config import settings
@@ -19,8 +19,9 @@ router = APIRouter(prefix="/api", tags=["auth"])
 @router.post("/auth/login", response_model=UserOut)
 def login(body: LoginRequest, request: Request, response: Response, db: DbSession = Depends(get_db)):
     login_name = body.username.strip()
+    # Capitals don't matter ("Mya" signs in as "mya"), whatever the database's own text comparison does.
     user = db.scalar(
-        select(User).where(or_(User.username == login_name, User.email == login_name.lower()))
+        select(User).where(or_(func.lower(User.username) == login_name.lower(), User.email == login_name.lower()))
     )
     if user is None:
         burn_password_check(body.password)
