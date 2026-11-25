@@ -73,7 +73,7 @@ export default function LoginPage() {
           </p>
           <Alert>{error}</Alert>
           <label>
-            Username or email
+            Username, email or Employee No.
             <input value={username} onChange={(e) => setUsername(e.target.value)} autoFocus autoComplete="username" required />
           </label>
           <label>

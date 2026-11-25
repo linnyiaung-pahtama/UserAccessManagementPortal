@@ -1,11 +1,18 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { api, EMAIL_DOMAIN, EMAIL_PATTERN, errorMessage, generatePassword, type Application, type UserDetail, type UserListItem } from "../../api";
+import { api, EMAIL_DOMAIN, EMAIL_PATTERN, errorMessage, generatePassword, type Application, type Employee, type UserDetail, type UserListItem } from "../../api";
+import { EmployeePicker, SignInDetails } from "../../components/EmployeePicker";
 import { useFeedback } from "../../components/feedback";
 import Icon from "../../components/Icon";
 import { Alert, Avatar, Badge, EmptyState, Modal, PageHeader, PasswordInput, Spinner, StatusBadge, TimeAgo } from "../../components/ui";
 
 const emptyForm = { username: "", full_name: "", email: "", password: "", is_admin: false };
+
+/** A username suggestion for an employee: the email's part before @ (allowed characters only), else the Employee No. */
+function usernameFor(e: Employee): string {
+  const fromEmail = (e.email ?? "").split("@")[0].replace(/[^A-Za-z0-9._-]/g, "").slice(0, 100);
+  return fromEmail.length >= 3 ? fromEmail : e.employee_no;
+}
 
 const FILTERS = {
   all: { label: "All", match: () => true },
@@ -31,6 +38,12 @@ export default function UsersPage() {
   // System access to give the new user straight away (role ids), from the registered systems.
   const [systems, setSystems] = useState<Application[] | null>(null);
   const [roleIds, setRoleIds] = useState<Set<number>>(new Set());
+  // Who the account is for: an employee from the staff list, or (checkbox) someone who isn't on it, with a reason.
+  const [employee, setEmployee] = useState<Employee | null>(null);
+  const [notStaff, setNotStaff] = useState(false);
+  const [reason, setReason] = useState("");
+  // An account made without an email: its sign-in details are shown once, to pass on in person.
+  const [created, setCreated] = useState<{ user: UserDetail; password: string } | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -44,6 +57,9 @@ export default function UsersPage() {
 
   function openForm() {
     setForm(emptyForm);
+    setEmployee(null);
+    setNotStaff(false);
+    setReason("");
     setRoleIds(new Set());
     setFormError("");
     setShowForm(true);
@@ -57,20 +73,55 @@ export default function UsersPage() {
     setRoleIds(next);
   }
 
+  function pickEmployee(e: Employee | null) {
+    setEmployee(e);
+    if (e) setForm((f) => ({ ...f, full_name: e.name, email: e.email ?? "", username: usernameFor(e) }));
+    else setForm((f) => ({ ...f, full_name: "", email: "", username: "" }));
+  }
+
+  function toggleNotStaff(on: boolean) {
+    setNotStaff(on);
+    setEmployee(null);
+    setForm((f) => ({ ...f, full_name: "", email: "", username: "" }));
+  }
+
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
     setFormError("");
+    if (!notStaff && !employee) {
+      setFormError("Choose the employee this account is for, or tick \"Not on the staff list\".");
+      return;
+    }
     setSaving(true);
     try {
-      const created = await api.post<UserDetail>("/api/admin/users", { ...form, role_ids: [...roleIds] });
-      toast(created.emailed
-        ? `${created.username} created and emailed their sign-in details${roleIds.size ? " and system links" : ""}.`
-        : `${created.username} created. Mail isn't set up: give them their sign-in details yourself.`);
-      navigate(`/admin/users/${created.id}`);
+      const body = {
+        ...form,
+        email: form.email || undefined,
+        ...(notStaff ? { not_staff_reason: reason } : { employee_no: employee!.employee_no }),
+        role_ids: [...roleIds],
+      };
+      const made = await api.post<UserDetail>("/api/admin/users", body);
+      if (!made.email) {
+        // Nobody to email: show the details once.
+        setShowForm(false);
+        setCreated({ user: made, password: form.password });
+        setSaving(false);
+        return;
+      }
+      toast(made.emailed
+        ? `${made.username} created and emailed their sign-in details${roleIds.size ? " and system links" : ""}.`
+        : `${made.username} created. Mail isn't set up: give them their sign-in details yourself.`);
+      navigate(`/admin/users/${made.id}`);
     } catch (err) {
       setFormError(errorMessage(err));
       setSaving(false);
     }
+  }
+
+  function closeCreated() {
+    const id = created?.user.id;
+    setCreated(null);
+    if (id) navigate(`/admin/users/${id}`);
   }
 
   const shown = users?.filter(FILTERS[filter].match) ?? [];
@@ -120,7 +171,7 @@ export default function UsersPage() {
                           <div className="person-name">
                             {u.full_name || u.username} {u.is_admin && <Badge tone="blue">Admin</Badge>}
                           </div>
-                          <div className="muted small">{u.full_name && <>{u.username} · </>}{u.email}</div>
+                          <div className="muted small">{u.full_name && <>{u.username} · </>}{u.email ?? (u.employee_no ? `No email · ${u.employee_no}` : "")}</div>
                         </div>
                       </div>
                     </td>
@@ -161,40 +212,75 @@ export default function UsersPage() {
       >
         <form id="new-user" className="form-grid" onSubmit={handleCreate}>
           <div className="span-2"><Alert>{formError}</Alert></div>
-          <label className="span-2">
-            Full name
-            <input
-              value={form.full_name}
-              autoFocus
-              required
-              maxLength={255}
-              placeholder="e.g. Mya Thida"
-              onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-            />
-          </label>
-          <label>
-            Username
-            <input
-              value={form.username}
-              required
-              pattern="[A-Za-z0-9._\-]{3,100}"
-              title="3–100 letters, digits, dots, underscores or dashes"
-              onChange={(e) => setForm({ ...form, username: e.target.value })}
-            />
-          </label>
-          <label>
-            Email
-            <input
-              type="email"
-              value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value.toLowerCase() })}
-              placeholder={`name@${EMAIL_DOMAIN}`}
-              pattern={EMAIL_PATTERN}
-              title={`Use a company address ending in @${EMAIL_DOMAIN}`}
-              required
-            />
-            <span className="hint">Company address only (@{EMAIL_DOMAIN}).</span>
-          </label>
+          <div className="span-2">
+            {notStaff ? (
+              <label>
+                Why are they not on the staff list?
+                <input
+                  value={reason}
+                  required
+                  autoFocus
+                  maxLength={500}
+                  placeholder="e.g. Contractor, external auditor"
+                  onChange={(e) => setReason(e.target.value)}
+                />
+              </label>
+            ) : (
+              <>
+                <div className="label">Employee</div>
+                <EmployeePicker value={employee} onChange={pickEmployee} autoFocus />
+              </>
+            )}
+            <label className="check">
+              <input type="checkbox" checked={notStaff} onChange={(e) => toggleNotStaff(e.target.checked)} />
+              <span>
+                Not on the staff list
+                <span className="hint">For someone HR doesn't list. An email address is then required.</span>
+              </span>
+            </label>
+          </div>
+          {(employee || notStaff) && (
+            <>
+              <label className="span-2">
+                Full name
+                <input
+                  value={form.full_name}
+                  required
+                  maxLength={255}
+                  placeholder="e.g. Mya Thida"
+                  onChange={(e) => setForm({ ...form, full_name: e.target.value })}
+                />
+              </label>
+              <label>
+                Username
+                <input
+                  value={form.username}
+                  required
+                  pattern="[A-Za-z0-9._\-]{3,100}"
+                  title="3–100 letters, digits, dots, underscores or dashes"
+                  onChange={(e) => setForm({ ...form, username: e.target.value })}
+                />
+                {employee && <span className="hint">They can also sign in with their Employee No.</span>}
+              </label>
+              <label>
+                Email
+                <input
+                  type="email"
+                  value={form.email}
+                  onChange={(e) => setForm({ ...form, email: e.target.value.toLowerCase() })}
+                  placeholder={`name@${EMAIL_DOMAIN}`}
+                  pattern={EMAIL_PATTERN}
+                  title={`Use a company address ending in @${EMAIL_DOMAIN}`}
+                  required={notStaff}
+                />
+                <span className="hint">
+                  {notStaff || employee?.email
+                    ? `Company address only (@${EMAIL_DOMAIN}).`
+                    : "No email on the staff list for this employee. The account is made without one; you pass the sign-in details on yourself."}
+                </span>
+              </label>
+            </>
+          )}
           <label className="span-2">
             Initial password
             <PasswordInput
@@ -205,7 +291,7 @@ export default function UsersPage() {
               maxLength={72}
               required
             />
-            <span className="hint">It's emailed to them with their username (when mail is set up). It's temporary: they must choose their own the first time they sign in.</span>
+            <span className="hint">It's emailed to them with their username (when they have an email and mail is set up). It's temporary: they must choose their own the first time they sign in.</span>
           </label>
           <div className="span-2">
             <div className="label">System access <span className="muted small">(optional; you can change it later)</span></div>
@@ -241,6 +327,19 @@ export default function UsersPage() {
             </span>
           </label>
         </form>
+      </Modal>
+      <Modal
+        open={!!created}
+        title="Account created"
+        onClose={closeCreated}
+        footer={<button className="btn primary" onClick={closeCreated}>Done</button>}
+      >
+        {created && (
+          <div className="stack">
+            <p className="muted small"><strong>{created.user.full_name || created.user.username}</strong> has no email, so nothing was sent.</p>
+            <SignInDetails username={created.user.username} employeeNo={created.user.employee_no ?? null} password={created.password} />
+          </div>
+        )}
       </Modal>
     </>
   );

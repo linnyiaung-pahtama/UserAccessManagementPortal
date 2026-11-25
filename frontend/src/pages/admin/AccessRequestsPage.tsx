@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, errorMessage, generatePassword, type AccessRequest } from "../../api";
+import { SignInDetails } from "../../components/EmployeePicker";
 import { useFeedback } from "../../components/feedback";
 import { Alert, Badge, EmptyState, Modal, PageHeader, PasswordInput, Spinner, TimeAgo } from "../../components/ui";
 
@@ -18,8 +19,14 @@ type FilterId = keyof typeof FILTERS;
 const STATUS_TONE = { open: "amber", approved: "green", declined: "neutral" } as const;
 
 /** A username suggestion from the email: the part before @, with only the allowed characters. */
-function usernameFrom(email: string): string {
-  return email.split("@")[0].replace(/[^A-Za-z0-9._-]/g, "").slice(0, 100);
+function usernameFrom(email: string | null, employeeNo: string | null): string {
+  const name = (email ?? "").split("@")[0].replace(/[^A-Za-z0-9._-]/g, "").slice(0, 100);
+  return name.length >= 3 ? name : employeeNo ?? "";
+}
+
+/** Who a request is from: the staff list name and number, else the email. */
+function who(r: AccessRequest): string {
+  return r.employee_name ? `${r.employee_name} (${r.employee_no})` : r.email ?? r.employee_no ?? "";
 }
 
 export default function AccessRequestsPage() {
@@ -32,6 +39,8 @@ export default function AccessRequestsPage() {
   const [form, setForm] = useState({ role_id: "", username: "", full_name: "", password: "" });
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
+  // A new account made for someone with no email: its sign-in details are shown once.
+  const [created, setCreated] = useState<{ username: string; employeeNo: string | null; name: string; password: string } | null>(null);
   const [declining, setDeclining] = useState<AccessRequest | null>(null);
   const [reason, setReason] = useState("");
 
@@ -47,7 +56,7 @@ export default function AccessRequestsPage() {
   function openApprove(r: AccessRequest) {
     setForm({
       role_id: r.roles.length === 1 ? String(r.roles[0].id) : "",
-      username: r.user_id ? "" : usernameFrom(r.email),
+      username: r.user_id ? "" : usernameFrom(r.email, r.employee_no),
       full_name: "",
       password: "",
     });
@@ -70,7 +79,12 @@ export default function AccessRequestsPage() {
         : done.emailed
           ? "Their username and temporary password are emailed to them."
           : "Mail isn't set up: give them their username and temporary password yourself.";
-      toast(`${done.username} ${approving.user_id ? "now has" : "created with"} access to ${done.application_name}. ${told}`);
+      if (!approving.user_id && !approving.email) {
+        setCreated({ username: done.username ?? form.username, employeeNo: approving.employee_no, name: approving.employee_name ?? form.full_name, password: form.password });
+        toast(`${done.username} created with access to ${done.application_name}.`);
+      } else {
+        toast(`${done.username} ${approving.user_id ? "now has" : "created with"} access to ${done.application_name}. ${told}`);
+      }
       setApproving(null);
       await refresh();
     } catch (err) {
@@ -87,7 +101,7 @@ export default function AccessRequestsPage() {
     try {
       const done = await api.post<AccessRequest>(`/api/admin/access-requests/${declining.id}/decline`, { reason });
       toast(done.emailed
-        ? `Request declined. ${declining.email} is emailed${reason.trim() ? " with your reason" : ""}.`
+        ? `Request declined. ${who(declining)} is emailed${reason.trim() ? " with your reason" : ""}.`
         : "Request declined. Mail isn't set up, so they aren't emailed.");
       setDeclining(null);
       await refresh();
@@ -128,12 +142,22 @@ export default function AccessRequestsPage() {
           <div className="table-wrap">
             <table className="table stack-sm">
               <thead>
-                <tr><th>Email</th><th>System</th><th>Account</th><th className="hide-md">Requested</th><th>Status</th><th /></tr>
+                <tr><th>Person</th><th>System</th><th>Account</th><th className="hide-md">Requested</th><th>Status</th><th /></tr>
               </thead>
               <tbody>
                 {shown.map((r) => (
                   <tr key={r.id}>
-                    <td><strong>{r.email}</strong></td>
+                    <td>
+                      {r.employee_no ? (
+                        <>
+                          <strong>{r.employee_name ?? r.employee_no}</strong>
+                          <div className="muted small">{r.employee_no}{r.department && <> · {r.department}</>}</div>
+                          {r.email && <div className="muted small">{r.email}</div>}
+                        </>
+                      ) : (
+                        <strong>{r.email}</strong>
+                      )}
+                    </td>
                     <td>{r.application_name}</td>
                     <td>
                       {r.user_id ? (
@@ -187,11 +211,11 @@ export default function AccessRequestsPage() {
             <p className="span-2 muted small">
               {approving.user_id ? (
                 <>
-                  <strong>{approving.email}</strong> already has an account (<strong>{approving.username}</strong>). Choose the role to add.
+                  <strong>{who(approving)}</strong> already has an account (<strong>{approving.username}</strong>). Choose the role to add.
                   {approving.user_active === false && " The account is disabled: turn it on from the user's page too."}
                 </>
               ) : (
-                <>There is no account for <strong>{approving.email}</strong> yet. This creates it.</>
+                <>There is no account for <strong>{who(approving)}</strong> yet. This creates it.{!approving.email && " They have no email on the staff list, so you pass their sign-in details on yourself."}</>
               )}
             </p>
             {!approving.user_id && (
@@ -226,7 +250,7 @@ export default function AccessRequestsPage() {
                     maxLength={72}
                     required
                   />
-                  <span className="hint">It's emailed to them with their username (when mail is set up). They choose their own the first time they sign in.</span>
+                  <span className="hint">It's emailed to them with their username (when they have an email and mail is set up). They choose their own the first time they sign in.</span>
                 </label>
               </>
             )}
@@ -245,6 +269,19 @@ export default function AccessRequestsPage() {
         )}
       </Modal>
       <Modal
+        open={!!created}
+        title="Account created"
+        onClose={() => setCreated(null)}
+        footer={<button className="btn primary" onClick={() => setCreated(null)}>Done</button>}
+      >
+        {created && (
+          <div className="stack">
+            <p className="muted small"><strong>{created.name}</strong> has no email, so nothing was sent.</p>
+            <SignInDetails username={created.username} employeeNo={created.employeeNo} password={created.password} />
+          </div>
+        )}
+      </Modal>
+      <Modal
         open={!!declining}
         title="Decline this request?"
         onClose={() => setDeclining(null)}
@@ -258,7 +295,7 @@ export default function AccessRequestsPage() {
         {declining && (
           <form id="decline-request" className="form-grid" onSubmit={handleDecline}>
             <p className="span-2 muted small">
-              <strong>{declining.email}</strong> won't get access to {declining.application_name}. They're emailed that the request was declined.
+              <strong>{who(declining)}</strong> won't get access to {declining.application_name}. They're emailed that the request was declined (if they have an email).
             </p>
             <label className="span-2">
               Reason (optional)

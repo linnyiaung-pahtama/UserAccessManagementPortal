@@ -49,6 +49,14 @@ export function errorMessage(err: unknown): string {
 export const EMAIL_DOMAIN = "pahtama.com";
 export const EMAIL_PATTERN = `[^@\\s]+@${EMAIL_DOMAIN.replace(/\./g, "\\.")}`;
 
+export interface EmployeeBrief {
+  employee_no: string;
+  name: string;
+  department: string;
+  position: string;
+  on_list: boolean;
+}
+
 export interface User {
   id: number;
   username: string;
@@ -57,6 +65,7 @@ export interface User {
   email: string | null; // none for an account linked to an employee with no email
   employee_no?: string | null;
   not_staff_reason?: string | null;
+  employee?: EmployeeBrief | null;
   is_active: boolean;
   is_admin: boolean;
   must_change_password: boolean; // admin-set password: must be replaced before using the portal or any system
@@ -164,7 +173,10 @@ export interface RequestableSystem {
 
 export interface AccessRequest {
   id: number;
-  email: string;
+  email: string | null; // none when the employee has no email on the staff list
+  employee_no: string | null;
+  employee_name: string | null;
+  department: string | null;
   application_id: number;
   application_name: string;
   status: "open" | "approved" | "declined";

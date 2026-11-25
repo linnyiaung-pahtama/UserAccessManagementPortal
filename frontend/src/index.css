@@ -537,3 +537,16 @@ a.list-row:hover { background: var(--surface-2); }
 .small-alert { font-size: 13px; }
 .lib-list { margin: 4px 0 12px; padding-left: 20px; }
 .lib-list li { margin-bottom: 3px; }
+
+/* Staff list: employee picker and panels */
+.picked-employee { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.employee-results { display: flex; flex-direction: column; margin-top: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; max-height: 280px; overflow-y: auto; }
+.employee-result { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 9px 14px; text-align: left; background: var(--surface); border: 0; border-bottom: 1px solid var(--border); cursor: pointer; font: inherit; color: inherit; }
+.employee-result:last-child { border-bottom: 0; }
+.employee-result:hover:not(:disabled) { background: var(--bg); }
+.employee-result:disabled { cursor: not-allowed; opacity: 0.65; }
+.employee-result .block { display: block; }
+.secret .stack { gap: 10px; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 14px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; }

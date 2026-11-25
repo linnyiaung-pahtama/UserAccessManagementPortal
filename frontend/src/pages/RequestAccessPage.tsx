@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, EMAIL_DOMAIN, EMAIL_PATTERN, errorMessage, type RequestableSystem } from "../api";
+import { api, EMAIL_DOMAIN, errorMessage, type RequestableSystem } from "../api";
 import Icon from "../components/Icon";
 import { Alert } from "../components/ui";
 import { safeNext } from "./LoginPage";
@@ -17,7 +17,7 @@ export default function RequestAccessPage() {
   const backToLogin = next ? `/login?next=${encodeURIComponent(next)}` : "/login";
 
   const [systems, setSystems] = useState<RequestableSystem[] | null>(null);
-  const [email, setEmail] = useState("");
+  const [who, setWho] = useState(""); // Employee No. (8 digits) or company email
   const [systemId, setSystemId] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -40,7 +40,9 @@ export default function RequestAccessPage() {
     setError("");
     setBusy(true);
     try {
-      await api.post("/api/access-requests", { email, application_id: Number(systemId) });
+      const id = who.trim();
+      const person = /^\d{8}$/.test(id) ? { employee_no: id } : { email: id.toLowerCase() };
+      await api.post("/api/access-requests", { ...person, application_id: Number(systemId) });
       setSent(true);
     } catch (err) {
       setError(errorMessage(err));
@@ -61,7 +63,7 @@ export default function RequestAccessPage() {
         <div>
           <h2>Ask for access to a company system.</h2>
           <ul className="hero-points">
-            <li><Icon name="check" /> Tell us your company email and the system</li>
+            <li><Icon name="check" /> Tell us your Employee No. or company email, and the system</li>
             <li><Icon name="check" /> An administrator reviews your request</li>
             <li><Icon name="check" /> They'll contact you with your sign-in details</li>
           </ul>
@@ -75,7 +77,7 @@ export default function RequestAccessPage() {
             <h1>Request sent</h1>
             <p className="muted">
               Your request for {systemName ?? "access"} has been sent to the administrators. They'll review it and
-              contact you at <strong>{email}</strong>.
+              contact you.
             </p>
             <Link className="btn block large" to={backToLogin}>Back to sign in</Link>
           </div>
@@ -88,16 +90,13 @@ export default function RequestAccessPage() {
               <Alert kind="info">No system takes access requests here at the moment. Please contact your IT administrator.</Alert>
             )}
             <label>
-              Company email
+              Employee No. or company email
               <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value.toLowerCase())}
-                placeholder={`name@${EMAIL_DOMAIN}`}
-                pattern={EMAIL_PATTERN}
-                title={`Use your company address ending in @${EMAIL_DOMAIN}`}
+                value={who}
+                onChange={(e) => setWho(e.target.value)}
+                placeholder={`8-digit Employee No. or name@${EMAIL_DOMAIN}`}
                 autoFocus
-                autoComplete="email"
+                autoComplete="username"
                 required
               />
             </label>
