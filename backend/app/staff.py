@@ -62,7 +62,7 @@ def _employee_no(v) -> str:
     return _text(v)
 
 
-def _read_rows(file_name: str, data: bytes) -> list[list]:
+def _read_rows_raw(file_name: str, data: bytes) -> list[list]:
     lower = file_name.lower()
     if lower.endswith(".xlsx"):
         wb = openpyxl.load_workbook(io.BytesIO(data), data_only=True, read_only=True)
@@ -77,6 +77,15 @@ def _read_rows(file_name: str, data: bytes) -> list[list]:
             text = data.decode("cp1252", errors="replace")
         return list(csv.reader(io.StringIO(text, newline="")))
     raise ValueError("Unsupported file type. Upload an .xlsx or .csv file.")
+
+
+def _read_rows(file_name: str, data: bytes) -> list[list]:
+    try:
+        return _read_rows_raw(file_name, data)
+    except ValueError:
+        raise
+    except Exception as exc:  # corrupt or renamed file (BadZipFile, InvalidFileException, csv.Error, ...)
+        raise ValueError("Could not read the file") from exc
 
 
 def parse_staff_file(file_name: str, data: bytes) -> tuple[list[StaffRow], list[StaffProblem]]:
@@ -97,7 +106,7 @@ def parse_staff_file(file_name: str, data: bytes) -> tuple[list[StaffRow], list[
         return line[i] if i is not None and i < len(line) else None
 
     domain = "@" + settings.allowed_email_domain.lower()
-    candidates: list[tuple[int, StaffRow]] = []
+    numbered: list[tuple[int, str, list]] = []
     problems: list[StaffProblem] = []
     for n, line in enumerate(lines[1:], start=2):
         emp = _employee_no(cell(line, "employee_no"))
@@ -105,6 +114,14 @@ def parse_staff_file(file_name: str, data: bytes) -> tuple[list[StaffRow], list[
             continue
         if not re.fullmatch(r"\d{8}", emp):
             problems.append(StaffProblem(n, emp, "Employee No. must be 8 digits"))
+            continue
+        numbered.append((n, emp, line))
+
+    dup_nos = {k for k, c in Counter(e for _, e, _ in numbered).items() if c > 1}
+    candidates: list[tuple[int, StaffRow]] = []
+    for n, emp, line in numbered:
+        if emp in dup_nos:
+            problems.append(StaffProblem(n, emp, "Employee No. appears more than once"))
             continue
         email = _text(cell(line, "email")).lower()
         if email in ("", "#n/a"):
@@ -118,16 +135,9 @@ def parse_staff_file(file_name: str, data: bytes) -> tuple[list[StaffRow], list[
             department=_text(cell(line, "department")), sub_department=_text(cell(line, "sub_department")),
             work_location=_text(cell(line, "work_location")), old_employee_no=old, email=email)))
 
-    dup_nos = {k for k, c in Counter(r.employee_no for _, r in candidates).items() if c > 1}
-    rest = []
-    for n, r in candidates:
-        if r.employee_no in dup_nos:
-            problems.append(StaffProblem(n, r.employee_no, "Employee No. appears more than once"))
-        else:
-            rest.append((n, r))
-    dup_emails = {k for k, c in Counter(r.email for _, r in rest if r.email).items() if c > 1}
+    dup_emails = {k for k, c in Counter(r.email for _, r in candidates if r.email).items() if c > 1}
     rows: list[StaffRow] = []
-    for n, r in rest:
+    for n, r in candidates:
         if r.email in dup_emails:
             problems.append(StaffProblem(n, r.employee_no, "Email is used by more than one employee"))
         else:

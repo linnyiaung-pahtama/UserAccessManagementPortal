@@ -77,3 +77,15 @@ def test_missing_column_is_an_error():
 def test_unknown_extension_is_an_error():
     with pytest.raises(ValueError):
         parse_staff_file("s.pdf", b"x")
+
+
+def test_duplicate_with_one_bad_email_flags_both():
+    rows, problems = parse_staff_file("s.csv", csv_bytes([
+        ["1", "00070006", "A", "", "", "", "", "", "a@pahtama.com"],
+        ["2", "00070006", "B", "", "", "", "", "", "b@gmail.com"]]))
+    assert rows == [] and [p.row for p in problems] == [2, 3]
+
+
+def test_corrupt_file_is_value_error():
+    with pytest.raises(ValueError):
+        parse_staff_file("x.xlsx", b"garbage bytes")
