@@ -1,7 +1,7 @@
 """Staff list: preview, import, leavers and linking accounts by email."""
 import pytest
 
-from app.models import AuditLog, User
+from app.models import AuditLog, Employee, User
 
 HEADER = "Employee No. (new),Employee Name,Position / Job Title,Organization Unit/ Department,Sub Department," \
          "Work Location,Employee No. (old),Email\n"
@@ -184,3 +184,22 @@ def test_admin_only(client, db_session):
         assert anon.get(f"{URL}/uploads").status_code == 401
         assert anon.get(f"{URL}/leavers").status_code == 401
         assert anon.get(f"{URL}/unlinked-accounts").status_code == 401
+
+
+def test_shared_email_between_employees_links_nobody(admin_client, db_session):
+    # A left employee still holds the address that a new employee now has.
+    db_session.add(Employee(employee_no="00070009", name="Old Holder", email="a@pahtama.com", on_list=False))
+    u = add_user(db_session, "somebody", "a@pahtama.com")
+    imp(admin_client, CSV_A)  # 00070001 also has a@pahtama.com
+    db_session.expire_all()
+    assert db_session.get(User, u.id).employee_no is None
+
+
+def test_linked_account_is_not_relinked_by_later_import(admin_client, db_session):
+    u = add_user(db_session, "somebody", "a@pahtama.com")
+    imp(admin_client, CSV_A)
+    assert emp(admin_client, "00070001")["user_id"] == u.id
+    moved = (HEADER + L1.replace("00070001", "00070011") + L2 + L3).encode()  # same email, new number
+    imp(admin_client, moved)
+    db_session.expire_all()
+    assert db_session.get(User, u.id).employee_no == "00070001"

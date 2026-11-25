@@ -225,21 +225,24 @@ def diff_staff(db: Session, rows: list[StaffRow], problem_nos: set[str]) -> Staf
 
 def link_by_email(db: Session) -> int:
     """Link accounts that have no employee yet to the employee with the same email, when that is unambiguous:
-    the employee has no account and exactly one unlinked account has the email."""
+    the email belongs to one employee only, that employee has no account, and exactly one unlinked account has
+    the email. An account is never moved from the employee it is linked to."""
     linked_nos = {n for (n,) in db.execute(select(User.employee_no).where(User.employee_no.is_not(None)))}
     by_email: dict[str, list[User]] = {}
     for u in db.scalars(select(User).where(User.employee_no.is_(None), User.email.is_not(None))):
         by_email.setdefault(u.email.lower(), []).append(u)
-    count = 0
+    owners: dict[str, list[Employee]] = {}
     for e in db.scalars(select(Employee).where(Employee.email.is_not(None)).order_by(Employee.employee_no)):
-        if e.employee_no in linked_nos:
+        owners.setdefault(e.email.lower(), []).append(e)
+    count = 0
+    for email, emps in owners.items():
+        users = by_email.get(email, [])
+        if len(emps) != 1 or len(users) != 1 or emps[0].employee_no in linked_nos:
             continue
-        users = by_email.get(e.email.lower(), [])
-        if len(users) == 1:
-            users[0].employee_no = e.employee_no
-            users[0].not_staff_reason = None
-            linked_nos.add(e.employee_no)
-            count += 1
+        users[0].employee_no = emps[0].employee_no
+        users[0].not_staff_reason = None
+        linked_nos.add(emps[0].employee_no)
+        count += 1
     return count
 
 
