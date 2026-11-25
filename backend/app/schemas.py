@@ -1,7 +1,7 @@
 from datetime import datetime
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 USERNAME_PATTERN = r"^[A-Za-z0-9._-]{3,100}$"
 ROLE_PATTERN = r"^[a-z0-9._:-]{1,100}$"  # lowercase only (names are lowercased when saved)
@@ -33,11 +33,22 @@ class ChangePasswordRequest(BaseModel):
 
 # ---------------------------------------------------------------- users
 
+class EmployeeBrief(ORM):
+    employee_no: str
+    name: str
+    department: str
+    position: str
+    on_list: bool
+
+
 class UserOut(ORM):
     id: int
     username: str
     full_name: str = ""  # empty for accounts made before names were used: show the username instead
     email: str | None = None  # empty only for an account linked to an employee with no email
+    employee_no: str | None = None
+    not_staff_reason: str | None = None
+    employee: EmployeeBrief | None = None
     is_active: bool
     is_admin: bool
     must_change_password: bool = False
@@ -64,16 +75,42 @@ def _strip(v):
     return v.strip() if isinstance(v, str) else v
 
 
+EMPLOYEE_NO_PATTERN = r"^\d{8}$"
+
+
 class UserCreate(BaseModel):
     username: str = Field(pattern=USERNAME_PATTERN)
-    full_name: str = Field(min_length=1, max_length=255)
-    email: EmailStr
+    full_name: str | None = Field(default=None, min_length=1, max_length=255)  # defaults to the employee's name
+    email: EmailStr | None = None  # defaults to the employee's email; required when not on the staff list
+    employee_no: str | None = Field(default=None, pattern=EMPLOYEE_NO_PATTERN)
+    not_staff_reason: str | None = Field(default=None, min_length=1, max_length=500)
     password: str = Field(min_length=8, max_length=72)
     is_admin: bool = False
     is_active: bool = True
     role_ids: list[int] = []  # system access to give straight away (roles in any systems)
 
-    _strip_name = field_validator("full_name", mode="before")(_strip)
+    _strip_name = field_validator("full_name", "not_staff_reason", mode="before")(_strip)
+
+    @model_validator(mode="after")
+    def _employee_or_reason(self):
+        if (self.employee_no is None) == (self.not_staff_reason is None):
+            raise ValueError("Give either employee_no or not_staff_reason (exactly one)")
+        if self.employee_no is None and (self.email is None or self.full_name is None):
+            raise ValueError("An account that is not on the staff list needs full_name and email")
+        return self
+
+
+class LinkEmployeeRequest(BaseModel):
+    employee_no: str | None = Field(default=None, pattern=EMPLOYEE_NO_PATTERN)
+    not_staff_reason: str | None = Field(default=None, min_length=1, max_length=500)
+
+    _strip_reason = field_validator("not_staff_reason", mode="before")(_strip)
+
+    @model_validator(mode="after")
+    def _exactly_one(self):
+        if (self.employee_no is None) == (self.not_staff_reason is None):
+            raise ValueError("Give either employee_no or not_staff_reason (exactly one)")
+        return self
 
 
 class UserUpdate(BaseModel):
@@ -236,7 +273,8 @@ class Member(BaseModel):
     user_id: int
     username: str
     full_name: str = ""
-    email: str
+    email: str | None = None
+    employee_no: str | None = None
     is_active: bool
     roles: list[str]
 

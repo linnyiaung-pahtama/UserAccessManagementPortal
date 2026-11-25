@@ -10,7 +10,7 @@ from test_sso_flow import REDIRECT, authorize, first_sign_in, pkce
 
 def test_full_name_is_required_trimmed_editable_and_searchable(client: TestClient):
     assert client.post("/api/auth/login", json={"username": "admin", "password": "test-admin-pass"}).status_code == 200
-    base = {"username": "name.thida", "email": "name.thida@pahtama.com", "password": "name-temp-1"}
+    base = {"not_staff_reason": "test", "username": "name.thida", "email": "name.thida@pahtama.com", "password": "name-temp-1"}
     assert client.post("/api/admin/users", json=base).status_code == 422  # no full name
     assert client.post("/api/admin/users", json={**base, "full_name": "   "}).status_code == 422  # blank
     u = client.post("/api/admin/users", json={**base, "full_name": "  Mya Thida "}).json()
@@ -29,7 +29,7 @@ def test_tokens_and_userinfo_carry_the_full_name(client: TestClient):
     system = client.post("/api/admin/applications", json={"name": "Name Sys", "redirect_uris": [REDIRECT]}).json()
     role = client.post(f"/api/admin/applications/{system['id']}/roles", json={"name": "user"}).json()
     u = client.post("/api/admin/users", json={
-        "username": "name.ko", "full_name": "Ko Ko Aung", "email": "name.ko@pahtama.com", "password": "name-temp-1"}).json()
+        "not_staff_reason": "test", "username": "name.ko", "full_name": "Ko Ko Aung", "email": "name.ko@pahtama.com", "password": "name-temp-1"}).json()
     client.put(f"/api/admin/users/{u['id']}/roles", json={"role_ids": [role["id"]]})
     try:
         with TestClient(app) as browser:

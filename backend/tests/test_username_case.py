@@ -12,7 +12,7 @@ from app.models import User
 def test_sign_in_ignores_capitals(client: TestClient):
     assert client.post("/api/auth/login", json={"username": "admin", "password": "test-admin-pass"}).status_code == 200
     user = client.post("/api/admin/users", json={
-        "username": "case.mya", "full_name": "Case Mya", "email": "case.mya@pahtama.com",
+        "not_staff_reason": "test", "username": "case.mya", "full_name": "Case Mya", "email": "case.mya@pahtama.com",
         "password": "case-temp-1"}).json()
     try:
         with TestClient(app) as browser:

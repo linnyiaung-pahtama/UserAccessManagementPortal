@@ -1,3 +1,5 @@
+import re
+
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session as DbSession, selectinload
@@ -6,9 +8,10 @@ from ..config import settings
 from ..database import get_db
 from ..deps import audit, require_admin, terminate_user_sessions
 from ..mailer import mail_configured, send_mail
-from ..models import Role, User
+from ..models import Employee, Role, User
 from ..schemas import (
     AssignRolesRequest,
+    LinkEmployeeRequest,
     SystemAccess,
     UserCreate,
     UserDetail,
@@ -53,6 +56,12 @@ def _check_domain(email: str) -> None:
         raise HTTPException(400, f"Email must be a company address (@{domain})")
 
 
+def _check_username_vs_employee(username: str, employee_no: str | None) -> None:
+    """A username of exactly 8 digits looks like an Employee No., so it may only be the account's own."""
+    if re.fullmatch(r"\d{8}", username) and username != employee_no:
+        raise HTTPException(400, "A username of 8 digits must be the account's own Employee No.")
+
+
 def _role_label(role: Role) -> str:
     return f"{role.application.name}:{role.name}"
 
@@ -89,17 +98,30 @@ def list_users(q: str | None = None, db: DbSession = Depends(get_db), _: User = 
 @router.post("", response_model=UserDetail, status_code=201)
 def create_user(body: UserCreate, request: Request, background: BackgroundTasks, db: DbSession = Depends(get_db),
                 admin: User = Depends(require_admin)):
-    email = str(body.email).lower()
-    _check_domain(email)
+    employee = None
+    if body.employee_no:
+        employee = db.scalar(select(Employee).where(Employee.employee_no == body.employee_no))
+        if not employee or not employee.on_list:
+            raise HTTPException(400, "Not on the staff list")
+        if db.scalar(select(User.id).where(User.employee_no == employee.employee_no)):
+            raise HTTPException(409, "This employee already has an account")
+    _check_username_vs_employee(body.username, body.employee_no)
+    email = (str(body.email) if body.email else (employee.email if employee else None)) or None
+    email = email.lower() if email else None
+    if email:
+        _check_domain(email)
     _ensure_unique(db, username=body.username, email=email)
+    full_name = body.full_name or (employee.name if employee else "")
     wanted = set(body.role_ids)
     roles = db.scalars(select(Role).where(Role.id.in_(wanted))).all() if wanted else []
     if len(roles) != len(wanted):
         raise HTTPException(400, "One or more role ids do not exist")
     user = User(
         username=body.username,
-        full_name=body.full_name,
+        full_name=full_name,
         email=email,
+        employee_no=body.employee_no,
+        not_staff_reason=body.not_staff_reason,
         password_hash=hash_password(body.password),
         is_admin=body.is_admin,
         is_active=body.is_active,
@@ -114,8 +136,10 @@ def create_user(body: UserCreate, request: Request, background: BackgroundTasks,
     db.commit()
     # Their sign-in details, by email (when a mail server is set). The password is temporary: the portal makes them
     # choose their own at the first sign-in.
-    background.add_task(send_mail, [email], "Your Access Portal account", _welcome_email(user, body.password))
-    return _detail(user).model_copy(update={"emailed": mail_configured()})
+    # An account without an email (an employee with none on the list) is told in person instead.
+    if email:
+        background.add_task(send_mail, [email], "Your Access Portal account", _welcome_email(user, body.password))
+    return _detail(user).model_copy(update={"emailed": bool(email) and mail_configured()})
 
 
 def _welcome_email(user: User, password: str) -> str:
@@ -155,6 +179,7 @@ def update_user(user_id: int, body: UserUpdate, request: Request, db: DbSession 
     if "username" in data and data["username"] != user.username:
         # Sign-in uses the new name from now on. (PAF links people by email, Project Hub by user id: unaffected.)
         _ensure_unique(db, username=data["username"], exclude_id=user.id)
+        _check_username_vs_employee(data["username"], user.employee_no)
         user.username = data["username"]
     if "full_name" in data:
         user.full_name = data["full_name"]
@@ -180,6 +205,33 @@ def update_user(user_id: int, body: UserUpdate, request: Request, db: DbSession 
     if user.username != old_username:
         changed += f" (username was {old_username})"
     audit(db, admin, "user.update", target=user.username, detail=changed, request=request)
+    db.commit()
+    return _detail(user)
+
+
+@router.post("/{user_id}/employee", response_model=UserDetail)
+def link_employee(user_id: int, body: LinkEmployeeRequest, request: Request, db: DbSession = Depends(get_db),
+                  admin: User = Depends(require_admin)):
+    """Link the account to an employee on the staff list, or mark it as not on the list (with a reason)."""
+    user = _get_user(db, user_id)
+    if body.employee_no:
+        employee = db.scalar(select(Employee).where(Employee.employee_no == body.employee_no))
+        if not employee or not employee.on_list:
+            raise HTTPException(400, "Not on the staff list")
+        holder = db.scalar(select(User).where(User.employee_no == employee.employee_no))
+        if holder and holder.id != user.id:
+            raise HTTPException(409, "This employee already has an account")
+        _check_username_vs_employee(user.username, employee.employee_no)
+        user.employee_no = employee.employee_no
+        user.not_staff_reason = None
+        audit(db, admin, "user.link_employee", target=user.username, detail=employee.employee_no, request=request)
+    else:
+        if not user.email:
+            raise HTTPException(400, "An account without an email must be linked to an employee")
+        _check_username_vs_employee(user.username, None)
+        user.employee_no = None
+        user.not_staff_reason = body.not_staff_reason
+        audit(db, admin, "user.not_staff", target=user.username, detail=body.not_staff_reason, request=request)
     db.commit()
     return _detail(user)
 
