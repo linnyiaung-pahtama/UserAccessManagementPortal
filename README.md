@@ -112,6 +112,23 @@ SMTP_FROM=Access Portal <mailbox@pahtama.com>   # optional; defaults to "Access 
 SMTP_USE_TLS=true
 ```
 
+## Staff list
+
+HR's staff list is kept in the portal (**Employees**, admins only) and is the source of truth for who works here. Uploaded files are not kept, only the rows.
+
+**The file:** `.xlsx` (first sheet only) or a UTF-8 CSV. A CSV that is not UTF-8 is read as Windows-1252, so non-Latin characters may be garbled; ask HR for `.xlsx` or UTF-8. Columns are matched ignoring case and repeated spaces: `Employee No. (new)`, `Employee Name`, `Position / Job Title`, `Organization Unit/ Department`, `Sub Department`, `Work Location`, `Employee No. (old)`, `Email` (a `No` column is ignored). Rows without an Employee No. are skipped.
+
+**Upload, preview, save:** **Upload staff list** shows what would be added, changed or left, and any problems; nothing changes until you save. A row with a problem leaves that employee unchanged. The list shows up to 1000 employees, with filters (all, has account, no account, no longer on the list) and the last uploads.
+
+**Rules**
+- The key is **Employee No. (new)**: exactly 8 digits, kept as text with leading zeros (`00070001`).
+- `#N/A` or a blank Email means no email. Emails are stored in lower case, must end with the allowed domain (`@pahtama.com`) and must be unique.
+- **Leavers** (on an earlier upload, not on the latest) are only flagged, never disabled automatically; disable the account yourself under *Leavers to review*.
+- An account without an email is allowed only when it is linked to an employee. An account for someone not on the list needs an email and a reason (`not_staff_reason`).
+- Accounts are linked to employees by email on upload, and an admin can link by hand. Auto-linking skips an email held by more than one employee. When a linked account's details differ from the list, the preview offers to update them.
+- Users can sign in with their Employee No. instead of a username; the error stays "Invalid username or password". Tokens carry an `employee_no` claim, and `email` is left out for accounts with none.
+- **Request access** takes an Employee No. or an email. The email on the staff list is always the one used, and a person not on the list gets "We couldn't find you on the staff list. Ask your manager or IT." (5 requests an hour per address still applies). Approving links an existing account to the employee, or creates one (username and temporary password) from the staff list's details.
+
 ## Integrating a system
 
 Systems use a standard OpenID Connect library; no portal-specific code is needed. Each system's
@@ -195,7 +212,7 @@ database (`LogCalculatorTest`, using `DWBI_USER` / `DWBI_PASSWORD` from LPC's `b
 The portal runs on **PostgreSQL** (driver `psycopg`, in `requirements.txt`). SQLite (the default
 `sqlite:///./uam.db`) still works for local development and the tests. SQL Server is only read from: by
 `migrate_db` when moving the data out of it, and by `import_lpc` (LPC's own database), which is why `pyodbc` stays.
-SQLite files created before the staff list keep NOT NULL on `users.email` and `access_requests.email` (SQLite can't drop it); PostgreSQL gets it dropped automatically.
+SQLite files created before the staff list keep NOT NULL on `users.email` and `access_requests.email` (SQLite can't drop it), so accounts without an email need a new SQLite file; PostgreSQL gets it dropped automatically, once, at start-up.
 
 **Settings** in `backend/.env`:
 ```
