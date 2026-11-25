@@ -139,6 +139,16 @@ def test_link_audited(admin_client, db_session):
     assert {"user.link_employee", "user.not_staff"} <= actions
 
 
+def test_create_audit_records_employee_or_reason(admin_client, db_session):
+    imp(admin_client, CSV_A)
+    create(admin_client, username="user.aud1", employee_no="00070001", password="Temp-pass-1")
+    create(admin_client, username="user.aud2", full_name="S", email="aud2@pahtama.com",
+           not_staff_reason="contractor", password="Temp-pass-1")
+    detail = {a.target: a.detail for a in db_session.query(AuditLog).filter(AuditLog.action == "user.create")}
+    assert detail["user.aud1"] == "employee 00070001"
+    assert detail["user.aud2"] == "not on staff list: contractor"
+
+
 def test_update_email_blank_not_allowed_for_not_staff(admin_client):
     svc = create(admin_client, username="svc6", full_name="S", email="svc6@pahtama.com", not_staff_reason="t",
                  password="Temp-pass-1").json()

@@ -83,7 +83,7 @@ def _access(user: User) -> list[SystemAccess]:
 def list_users(q: str | None = None, db: DbSession = Depends(get_db), _: User = Depends(require_admin)):
     stmt = (
         select(User)
-        .options(selectinload(User.roles).selectinload(Role.application))
+        .options(selectinload(User.roles).selectinload(Role.application), selectinload(User.employee))
         .order_by(User.username)
     )
     if q:
@@ -129,7 +129,9 @@ def create_user(body: UserCreate, request: Request, background: BackgroundTasks,
         roles=list(roles),
     )
     db.add(user)
-    audit(db, admin, "user.create", target=body.username, request=request)
+    audit(db, admin, "user.create", target=body.username,
+          detail=f"employee {body.employee_no}" if body.employee_no else f"not on staff list: {body.not_staff_reason}",
+          request=request)
     if roles:
         audit(db, admin, "user.roles", target=body.username,
               detail=f"added: {', '.join(sorted(_role_label(r) for r in roles))}", request=request)

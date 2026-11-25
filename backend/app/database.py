@@ -74,9 +74,13 @@ def create_schema() -> None:
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_access_requests_employee_no "
                               "ON access_requests (employee_no)"))
     if dialect == "postgresql":
-        with engine.begin() as conn:  # people without a work email are now allowed (linked to an employee)
-            conn.execute(text("ALTER TABLE users ALTER COLUMN email DROP NOT NULL"))
-            conn.execute(text("ALTER TABLE access_requests ALTER COLUMN email DROP NOT NULL"))
+        # People without a work email are now allowed (linked to an employee). Only alter when still NOT NULL:
+        # ALTER TABLE takes an ACCESS EXCLUSIVE lock, which must not be asked for on every start-up.
+        for table in ("users", "access_requests"):
+            email = next(c for c in inspect(engine).get_columns(table) if c["name"] == "email")
+            if not email["nullable"]:
+                with engine.begin() as conn:
+                    conn.execute(text(f"ALTER TABLE {table} ALTER COLUMN email DROP NOT NULL"))
 
 
 def get_db():
