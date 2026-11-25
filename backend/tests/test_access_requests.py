@@ -4,11 +4,20 @@ from fastapi.testclient import TestClient
 import app.routers.access_requests as access_requests
 from app.config import settings
 from app.main import app
+from app.models import Employee
 
 REDIRECT = "http://req.local/callback"
 
 
-def test_request_approve_and_decline(client: TestClient, monkeypatch):
+def _staff(db, *emails):
+    """Put these addresses on the staff list (people not on it cannot ask for access)."""
+    for i, e in enumerate(emails):
+        db.add(Employee(employee_no=f"0088{i:04d}", name=e.split("@")[0].replace(".", " ").title(), email=e))
+    db.commit()
+
+
+def test_request_approve_and_decline(client: TestClient, monkeypatch, db_session):
+    _staff(db_session, "new.person@pahtama.com", "spam.person@pahtama.com")
     mails: list[tuple[list[str], str]] = []
     bodies: list[str] = []
     monkeypatch.setattr(access_requests, "send_mail",
@@ -33,7 +42,7 @@ def test_request_approve_and_decline(client: TestClient, monkeypatch):
         assert ask("new.person@pahtama.com", 999999).status_code == 400  # not a system
         assert ask("new.person@pahtama.com").status_code == 202
         assert ask("New.Person@pahtama.com").status_code == 202  # same open request: no duplicate
-        assert mails == [([settings.admin_email], "Access request: new.person@pahtama.com for Req System")]
+        assert mails == [([settings.admin_email], "Access request: New Person (00880000) for Req System")]
 
         # The public side cannot see or handle requests.
         assert public.get("/api/admin/access-requests").status_code == 401
@@ -92,7 +101,8 @@ def test_request_approve_and_decline(client: TestClient, monkeypatch):
         client.delete(f"/api/admin/applications/{a['id']}")
 
 
-def test_requests_are_rate_limited(client: TestClient, monkeypatch):
+def test_requests_are_rate_limited(client: TestClient, monkeypatch, db_session):
+    _staff(db_session, *[f"limit{i}@pahtama.com" for i in range(6)])
     monkeypatch.setattr(access_requests, "send_mail", lambda *a: True)
     access_requests._recent.clear()
     assert client.post("/api/auth/login", json={"username": "admin", "password": "test-admin-pass"}).status_code == 200
@@ -111,7 +121,8 @@ def test_mail_is_off_without_a_mail_server():
     assert send_mail(["admin@pahtama.com"], "x", "y") is False  # no SMTP_HOST in the tests
 
 
-def test_only_systems_that_allow_requests_are_offered(client: TestClient, monkeypatch):
+def test_only_systems_that_allow_requests_are_offered(client: TestClient, monkeypatch, db_session):
+    _staff(db_session, "closed.person@pahtama.com")
     monkeypatch.setattr(access_requests, "send_mail", lambda *a: True)
     access_requests._recent.clear()
     assert client.post("/api/auth/login", json={"username": "admin", "password": "test-admin-pass"}).status_code == 200

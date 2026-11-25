@@ -331,8 +331,15 @@ class RequestableSystem(BaseModel):
 
 
 class AccessRequestCreate(BaseModel):
-    email: EmailStr
+    employee_no: str | None = Field(default=None, pattern=EMPLOYEE_NO_PATTERN)
+    email: EmailStr | None = None
     application_id: int
+
+    @model_validator(mode="after")
+    def _one_of(self):
+        if not self.employee_no and not self.email:
+            raise ValueError("Give your Employee No. or your email")
+        return self
 
 
 class RoleChoice(BaseModel):
@@ -342,7 +349,10 @@ class RoleChoice(BaseModel):
 
 class AccessRequestOut(BaseModel):
     id: int
-    email: str
+    email: str | None
+    employee_no: str | None = None
+    employee_name: str | None = None
+    department: str | None = None
     application_id: int
     application_name: str
     status: str  # open, approved, declined
