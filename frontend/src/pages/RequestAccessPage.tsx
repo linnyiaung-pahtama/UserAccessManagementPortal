@@ -41,6 +41,10 @@ export default function RequestAccessPage() {
     setBusy(true);
     try {
       const id = who.trim();
+      if (/^\d+$/.test(id) && id.length !== 8) {
+        setError("Employee No. is 8 digits, e.g. 00070001.");
+        return;
+      }
       const person = /^\d{8}$/.test(id) ? { employee_no: id } : { email: id.toLowerCase() };
       await api.post("/api/access-requests", { ...person, application_id: Number(systemId) });
       setSent(true);

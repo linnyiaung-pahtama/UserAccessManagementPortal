@@ -124,19 +124,26 @@ def create_request(body: AccessRequestCreate, request: Request, background: Back
 
 # ---------------------------------------------------------------- admin
 
-def _account_for(db: DbSession, r: AccessRequest, email: str | None) -> User | None:
+def _account_for(db: DbSession, employee_no: str | None, email: str | None) -> User | None:
     """The account that would receive the role: the one linked to the employee, else an unlinked one with the
     employee's (staff list) email."""
     user = None
-    if r.employee_no:
-        user = db.scalar(select(User).where(User.employee_no == r.employee_no))
+    if employee_no:
+        user = db.scalar(select(User).where(User.employee_no == employee_no))
     if user is None and email:
         user = db.scalar(select(User).where(User.email == email, User.employee_no.is_(None)))
     return user
 
 
 def _out(db: DbSession, r: AccessRequest) -> AccessRequestOut:
-    user = _account_for(db, r, r.email)  # r.email is the staff list's email, stored when it was asked
+    if r.employee_no:
+        user = _account_for(db, r.employee_no, r.email)  # r.email is the staff list's email, stored when it was asked
+    elif r.email:
+        # Filed before requests carried an Employee No.: a staff upload may have linked the account since, so any
+        # account with the email counts (display only; approval resolves the employee from the staff list).
+        user = db.scalar(select(User).where(User.email == r.email.lower()))
+    else:
+        user = None
     employee = db.scalar(select(Employee).where(Employee.employee_no == r.employee_no)) if r.employee_no else None
     return AccessRequestOut(
         id=r.id, email=r.email, employee_no=r.employee_no,
@@ -191,7 +198,8 @@ def approve(request_id: int, body: AccessRequestApprove, request: Request, backg
     if not employee:
         raise HTTPException(400, "This person is no longer on the staff list")
     email = employee.email.lower() if employee.email else None
-    user = _account_for(db, r, email)
+    r.employee_no = employee.employee_no  # old email-only requests get their number now
+    user = _account_for(db, employee.employee_no, email)
     new_account = user is None
     if new_account:
         if not body.username or not body.password:

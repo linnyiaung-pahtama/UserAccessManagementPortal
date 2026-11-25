@@ -2,7 +2,7 @@
 import pytest
 
 import app.routers.access_requests as access_requests
-from app.models import AuditLog, Employee, User
+from app.models import AccessRequest, AuditLog, Employee, User
 from app.security import hash_password
 
 HEADER = "Employee No. (new),Employee Name,Position / Job Title,Organization Unit/ Department,Sub Department," \
@@ -167,6 +167,34 @@ def test_approve_uses_account_linked_to_employee(admin_client, system):
     r = approve(admin_client, req, system)
     assert r.status_code == 200 and r.json()["user_id"] == u["id"]
     assert len(admin_client.get("/api/admin/users?q=a.linked").json()) == 1
+
+
+def test_legacy_email_only_request_finds_account_linked_by_import(admin_client, system, db_session):
+    u = User(username="a.old", full_name="A Old", email="a@pahtama.com", password_hash=hash_password("Temp-pass-1"))
+    db_session.add(u)
+    db_session.commit()
+    uid = u.id
+    imp(admin_client, CSV_A)  # links a.old to 00070001
+    db_session.add(AccessRequest(email="a@pahtama.com", application_id=system["id"]))  # filed before Employee No.
+    db_session.commit()
+    req = open_requests(admin_client)[0]
+    assert req["employee_no"] is None and req["user_id"] == uid and req["username"] == "a.old"
+    r = approve(admin_client, req, system)
+    assert r.status_code == 200, r.text
+    assert r.json()["user_id"] == uid and r.json()["current_roles"] == ["viewer"]
+    assert len(db_session.query(User).filter(User.email == "a@pahtama.com").all()) == 1
+    db_session.expire_all()
+    assert db_session.get(AccessRequest, req["id"]).employee_no == "00070001"
+
+
+def test_legacy_email_only_request_for_person_not_on_list_is_refused(admin_client, system, db_session):
+    imp(admin_client, CSV_A)
+    db_session.add(AccessRequest(email="nobody@pahtama.com", application_id=system["id"]))
+    db_session.commit()
+    req = open_requests(admin_client)[0]
+    r = approve(admin_client, req, system, username="nobody", password="Temp-pass-1")
+    assert r.status_code == 400
+    assert not db_session.query(User).filter(User.username == "nobody").all()
 
 
 def test_approve_without_email_creates_linked_account(admin_client, system):

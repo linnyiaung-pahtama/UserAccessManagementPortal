@@ -239,6 +239,8 @@ def link_by_email(db: Session) -> int:
         users = by_email.get(email, [])
         if len(emps) != 1 or len(users) != 1 or emps[0].employee_no in linked_nos:
             continue
+        if re.fullmatch(r"\d{8}", users[0].username) and users[0].username != emps[0].employee_no:
+            continue  # an 8-digit username is somebody's Employee No.: it may only belong to that employee
         users[0].employee_no = emps[0].employee_no
         users[0].not_staff_reason = None
         linked_nos.add(emps[0].employee_no)

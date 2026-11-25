@@ -126,7 +126,7 @@ HR's staff list is kept in the portal (**Employees**, admins only) and is the so
 - **Leavers** (on an earlier upload, not on the latest) are only flagged, never disabled automatically; disable the account yourself under *Leavers to review*.
 - An account without an email is allowed only when it is linked to an employee. An account for someone not on the list needs an email and a reason (`not_staff_reason`).
 - Accounts are linked to employees by email on upload, and an admin can link by hand. Auto-linking skips an email held by more than one employee. When a linked account's details differ from the list, the preview offers to update them.
-- Users can sign in with their Employee No. instead of a username; the error stays "Invalid username or password". Tokens carry an `employee_no` claim, and `email` is left out for accounts with none.
+- Users can sign in with their Employee No. instead of a username; the error stays "Invalid username or password". Tokens carry `employee_no` and `email` only when the account has them.
 - **Request access** takes an Employee No. or an email. The email on the staff list is always the one used, and a person not on the list gets "We couldn't find you on the staff list. Ask your manager or IT." (5 requests an hour per address still applies). Approving links an existing account to the employee, or creates one (username and temporary password) from the staff list's details.
 
 ## Integrating a system

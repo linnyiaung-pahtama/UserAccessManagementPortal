@@ -3,6 +3,9 @@
     python -m app.migrate_db --from "mssql+pyodbc://<user>:<password>@127.0.0.1:1433/AccessManagement?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate=yes" \
                              --to "postgresql+psycopg://uam_app:<password>@127.0.0.1:5432/accessmanagement"
 
+Note: the source must already have every current table, including employees and staff_uploads (the staff list),
+so a database from before the staff list cannot be copied as-is: bring its schema up to date first.
+
 Reads from DATABASE_URL (backend/.env) unless --from is given.
 - Creates the portal's tables in the target (the target database itself must already exist).
 - Refuses to run if any of those tables already has rows, so nothing is ever overwritten.

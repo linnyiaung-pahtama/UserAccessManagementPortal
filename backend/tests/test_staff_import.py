@@ -112,6 +112,15 @@ def test_accounts_linked_by_email_on_import(admin_client, db_session):
     assert db_session.get(User, u.id).employee_no == "00070001"
 
 
+def test_account_with_another_employees_number_as_username_not_linked(admin_client, db_session):
+    other = add_user(db_session, "00070003", "a@pahtama.com")  # someone else's Employee No. as username
+    own = add_user(db_session, "00070002", "b@pahtama.com")  # the employee's own number: fine
+    imp(admin_client, CSV_A)
+    db_session.expire_all()
+    assert db_session.get(User, other.id).employee_no is None
+    assert db_session.get(User, own.id).employee_no == "00070002"
+
+
 def test_two_accounts_with_same_email_not_linked_and_linked_account_kept(admin_client, db_session):
     # An employee already linked to an account is not linked to a second one.
     first = add_user(db_session, "first", None, employee_no="00070001")
