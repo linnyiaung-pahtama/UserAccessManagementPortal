@@ -41,8 +41,8 @@ export default function ProfilePage() {
         <div>
           <h1>{name}</h1>
           <div className="muted">
-            {user.email}
-            {user.is_admin && <> · <Badge tone="blue">Portal administrator</Badge></>}
+            {user.email ?? user.employee_no}
+            {user.is_admin && <>{(user.email ?? user.employee_no) && " · "}<Badge tone="blue">Portal administrator</Badge></>}
           </div>
         </div>
       </div>

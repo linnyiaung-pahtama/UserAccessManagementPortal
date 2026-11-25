@@ -71,7 +71,7 @@ export default function Layout() {
             <Avatar name={displayName} size={34} />
             <div className="user-card-text">
               <div className="user-card-name">{displayName}</div>
-              <div className="user-card-sub">{user?.email}</div>
+              <div className="user-card-sub">{user?.email ?? user?.employee_no ?? user?.username}</div>
             </div>
           </NavLink>
           <button className="nav-item as-button" onClick={handleLogout}>
