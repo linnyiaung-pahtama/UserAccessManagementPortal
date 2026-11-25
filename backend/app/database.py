@@ -53,6 +53,11 @@ def create_schema() -> None:
         ("applications", "allow_access_requests", {"sqlite": "BOOLEAN NOT NULL DEFAULT 0",
                                                    "postgresql": "BOOLEAN NOT NULL DEFAULT false",
                                                    "mssql": "BIT NOT NULL DEFAULT 0"}),
+        ("users", "employee_no", {"sqlite": "VARCHAR(8)", "postgresql": "VARCHAR(8)", "mssql": "NVARCHAR(8) NULL"}),
+        ("users", "not_staff_reason", {"sqlite": "VARCHAR(500)", "postgresql": "VARCHAR(500)",
+                                       "mssql": "NVARCHAR(500) NULL"}),
+        ("access_requests", "employee_no", {"sqlite": "VARCHAR(8)", "postgresql": "VARCHAR(8)",
+                                            "mssql": "NVARCHAR(8) NULL"}),
     ]
     dialect = engine.dialect.name
     for table, column, definitions in added:
@@ -60,6 +65,18 @@ def create_schema() -> None:
             keyword = "" if dialect == "mssql" else "COLUMN "  # SQL Server writes ADD <column>, the others ADD COLUMN
             with engine.begin() as conn:
                 conn.execute(text(f"ALTER TABLE {table} ADD {keyword}{column} {definitions[dialect]}"))
+    # Indexes for the new columns on databases that already existed (create_all only indexes new tables).
+    # employee_no is unique per user; NULLs (accounts not on the list) don't clash in PostgreSQL or SQLite.
+    # SQLite files created before this change keep NOT NULL on the email columns (SQLite can't drop it).
+    if dialect in ("sqlite", "postgresql"):
+        with engine.begin() as conn:
+            conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_employee_no ON users (employee_no)"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_access_requests_employee_no "
+                              "ON access_requests (employee_no)"))
+    if dialect == "postgresql":
+        with engine.begin() as conn:  # people without a work email are now allowed (linked to an employee)
+            conn.execute(text("ALTER TABLE users ALTER COLUMN email DROP NOT NULL"))
+            conn.execute(text("ALTER TABLE access_requests ALTER COLUMN email DROP NOT NULL"))
 
 
 def get_db():

@@ -195,6 +195,7 @@ database (`LogCalculatorTest`, using `DWBI_USER` / `DWBI_PASSWORD` from LPC's `b
 The portal runs on **PostgreSQL** (driver `psycopg`, in `requirements.txt`). SQLite (the default
 `sqlite:///./uam.db`) still works for local development and the tests. SQL Server is only read from: by
 `migrate_db` when moving the data out of it, and by `import_lpc` (LPC's own database), which is why `pyodbc` stays.
+SQLite files created before the staff list keep NOT NULL on `users.email` and `access_requests.email` (SQLite can't drop it); PostgreSQL gets it dropped automatically.
 
 **Settings** in `backend/.env`:
 ```

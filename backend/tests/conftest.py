@@ -24,3 +24,24 @@ from app.main import app  # noqa: E402
 def client():
     with TestClient(app) as c:
         yield c
+
+
+@pytest.fixture()
+def db_session(client):
+    """A session on the test database; rows it adds to users/employees/access_requests/staff_uploads are
+    removed afterwards."""
+    from app.database import SessionLocal
+    from app.models import AccessRequest, Employee, StaffUpload, User
+
+    tables = (User, Employee, AccessRequest, StaffUpload)
+    s = SessionLocal()
+    before = {t: {i for (i,) in s.query(t.id)} for t in tables}
+    try:
+        yield s
+    finally:
+        s.rollback()
+        for t in (AccessRequest, User, Employee, StaffUpload):
+            for row in s.query(t).filter(t.id.notin_(before[t]) if before[t] else True).all():
+                s.delete(row)
+        s.commit()
+        s.close()

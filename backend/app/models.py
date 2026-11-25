@@ -29,7 +29,12 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(Unicode(100), unique=True, index=True)
-    email: Mapped[str] = mapped_column(Unicode(255), unique=True, index=True)
+    # NULL only for an account linked to an employee who has no email on the staff list.
+    email: Mapped[str | None] = mapped_column(Unicode(255), unique=True, index=True, nullable=True)
+    # Links the account to the staff list (Employee.employee_no). Accounts not on the list have none and
+    # must give not_staff_reason.
+    employee_no: Mapped[str | None] = mapped_column(Unicode(8), unique=True, index=True, nullable=True)
+    not_staff_reason: Mapped[str | None] = mapped_column(Unicode(500), nullable=True)
     # The person's real name, e.g. "Mya Thida". Systems get it as "name" in tokens (the username otherwise).
     # Required for new accounts; older ones may have "" until an admin fills it in.
     full_name: Mapped[str] = mapped_column(Unicode(255), default="")
@@ -47,6 +52,10 @@ class User(Base):
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     roles: Mapped[list["Role"]] = relationship(secondary=user_roles, back_populates="users")
+    employee: Mapped["Employee | None"] = relationship(
+        "Employee", primaryjoin="foreign(User.employee_no) == Employee.employee_no",
+        viewonly=True, uselist=False,
+    )
 
     def roles_in(self, application_id: int) -> list[str]:
         return sorted(r.name for r in self.roles if r.application_id == application_id)
@@ -176,7 +185,8 @@ class AccessRequest(Base):
     __tablename__ = "access_requests"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    email: Mapped[str] = mapped_column(Unicode(255), index=True)
+    email: Mapped[str | None] = mapped_column(Unicode(255), index=True, nullable=True)
+    employee_no: Mapped[str | None] = mapped_column(Unicode(8), index=True, nullable=True)
     application_id: Mapped[int] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"), index=True)
     status: Mapped[str] = mapped_column(Unicode(20), default="open", index=True)  # open, approved, declined
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
@@ -200,3 +210,37 @@ class AuditLog(Base):
     target: Mapped[str] = mapped_column(Unicode(255), default="")
     detail: Mapped[str] = mapped_column(UnicodeText, default="")
     ip: Mapped[str] = mapped_column(Unicode(64), default="")
+
+
+class Employee(Base):
+    """A person on the staff list (uploaded from HR's Excel sheet). employee_no is the key: 8 digits, as text."""
+
+    __tablename__ = "employees"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    employee_no: Mapped[str] = mapped_column(Unicode(8), unique=True, index=True)
+    name: Mapped[str] = mapped_column(Unicode(255))
+    position: Mapped[str] = mapped_column(Unicode(255), default="")
+    department: Mapped[str] = mapped_column(Unicode(255), default="")
+    sub_department: Mapped[str] = mapped_column(Unicode(255), default="")
+    work_location: Mapped[str] = mapped_column(Unicode(255), default="")
+    old_employee_no: Mapped[str | None] = mapped_column(Unicode(20), nullable=True)
+    email: Mapped[str | None] = mapped_column(Unicode(255), nullable=True, index=True)
+    on_list: Mapped[bool] = mapped_column(Boolean, default=True)  # False = left (missing from the latest upload)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class StaffUpload(Base):
+    """One staff list upload: who uploaded, and what changed. The file itself is not kept."""
+
+    __tablename__ = "staff_uploads"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    uploaded_by: Mapped[str] = mapped_column(Unicode(100))
+    file_name: Mapped[str] = mapped_column(Unicode(255), default="")
+    added: Mapped[int] = mapped_column(default=0)
+    changed: Mapped[int] = mapped_column(default=0)
+    left: Mapped[int] = mapped_column(default=0)
+    problems: Mapped[int] = mapped_column(default=0)
+    total: Mapped[int] = mapped_column(default=0)

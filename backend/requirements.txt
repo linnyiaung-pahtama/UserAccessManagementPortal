@@ -8,6 +8,7 @@ bcrypt>=4.2
 python-multipart>=0.0.9
 psycopg[binary]>=3.2 # PostgreSQL (DATABASE_URL=postgresql+psycopg://...)
 pyodbc>=5.1          # SQL Server: only to copy data out of it (migrate_db) and for import_lpc (LPC's own database)
+openpyxl>=3.1         # staff list: reading HR's Excel file
 
 # tests
 pytest>=8.3
