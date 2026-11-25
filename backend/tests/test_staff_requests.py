@@ -89,6 +89,39 @@ def test_leaver_cannot_request(admin_client, system):
     assert ask(admin_client, system, employee_no="00070002").status_code == 404
 
 
+def test_employee_no_with_someone_elses_email_is_refused(admin_client, system):
+    imp(admin_client, CSV_A)
+    r = ask(admin_client, system, employee_no="00070001", email="attacker@pahtama.com")
+    assert r.status_code == 404 and r.json()["detail"] == NOT_FOUND
+    assert open_requests(admin_client) == []
+    # the employee's own address (any case) is fine, and the stored email is the list's
+    assert ask(admin_client, system, employee_no="00070001", email="A@Pahtama.com").status_code == 202
+    assert open_requests(admin_client)[0]["email"] == "a@pahtama.com"
+
+
+def test_entered_email_ignored_when_list_has_none(admin_client, system):
+    imp(admin_client, CSV_A)  # 00070002 has no email on the list
+    assert ask(admin_client, system, employee_no="00070002", email="attacker@pahtama.com").status_code == 202
+    req = open_requests(admin_client)[0]
+    assert req["email"] is None
+    before = len(admin_client.mails)
+    r = approve(admin_client, req, system, username="00070002", password="Temp-pass-1")
+    assert r.status_code == 200 and r.json()["emailed"] is False
+    assert len(admin_client.mails) == before
+    users = [u for u in admin_client.get("/api/admin/users?q=00070002").json() if u["username"] == "00070002"]
+    assert users[0]["email"] is None
+
+
+def test_approve_does_not_fall_back_to_email_when_employee_left(admin_client, system):
+    imp(admin_client, CSV_A)
+    ask(admin_client, system, employee_no="00070001")
+    req = open_requests(admin_client)[0]
+    imp(admin_client, CSV_WITHOUT_00070002.replace(b"00070001,A,", b"00070009,A,"))  # 00070001 leaves; A's email moves
+    r = approve(admin_client, req, system, username="a.new", password="Temp-pass-1")
+    assert r.status_code == 400
+    assert not [u for u in admin_client.get("/api/admin/users?q=a.new").json() if u["username"] == "a.new"]
+
+
 def test_needs_employee_no_or_email(admin_client, system):
     assert ask(admin_client, system).status_code == 422
 

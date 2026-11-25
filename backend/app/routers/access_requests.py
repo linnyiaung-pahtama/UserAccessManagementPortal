@@ -89,7 +89,11 @@ def create_request(body: AccessRequestCreate, request: Request, background: Back
     employee = _find_employee(db, body.employee_no, email)
     if not employee:
         raise HTTPException(404, NOT_ON_LIST)
-    email = email or employee.email
+    # Only the staff list's email is ever trusted (it gets the account and the mails): an entered address that is
+    # not the employee's own is refused like an unknown person, and one for an employee without email is dropped.
+    if email and employee.email and employee.email.lower() != email:
+        raise HTTPException(404, NOT_ON_LIST)
+    email = employee.email.lower() if employee.email else None
 
     received = {"status": "received"}
     user = db.scalar(select(User).where(User.employee_no == employee.employee_no))
@@ -120,19 +124,19 @@ def create_request(body: AccessRequestCreate, request: Request, background: Back
 
 # ---------------------------------------------------------------- admin
 
-def _account_for(db: DbSession, r: AccessRequest) -> User | None:
+def _account_for(db: DbSession, r: AccessRequest, email: str | None) -> User | None:
     """The account that would receive the role: the one linked to the employee, else an unlinked one with the
-    request's email."""
+    employee's (staff list) email."""
     user = None
     if r.employee_no:
         user = db.scalar(select(User).where(User.employee_no == r.employee_no))
-    if user is None and r.email:
-        user = db.scalar(select(User).where(User.email == r.email, User.employee_no.is_(None)))
+    if user is None and email:
+        user = db.scalar(select(User).where(User.email == email, User.employee_no.is_(None)))
     return user
 
 
 def _out(db: DbSession, r: AccessRequest) -> AccessRequestOut:
-    user = _account_for(db, r)
+    user = _account_for(db, r, r.email)  # r.email is the staff list's email, stored when it was asked
     employee = db.scalar(select(Employee).where(Employee.employee_no == r.employee_no)) if r.employee_no else None
     return AccessRequestOut(
         id=r.id, email=r.email, employee_no=r.employee_no,
@@ -181,19 +185,22 @@ def approve(request_id: int, body: AccessRequestApprove, request: Request, backg
     if not role or role.application_id != r.application_id:
         raise HTTPException(400, f"Choose one of {r.application.name}'s roles")
 
-    employee = _find_employee(db, r.employee_no, r.email)
+    # The request names the employee by number; only old email-only requests are resolved by email. Everything
+    # below uses the staff list's email, never what the requester typed.
+    employee = _find_employee(db, r.employee_no, None if r.employee_no else r.email)
     if not employee:
         raise HTTPException(400, "This person is no longer on the staff list")
-    user = _account_for(db, r)
+    email = employee.email.lower() if employee.email else None
+    user = _account_for(db, r, email)
     new_account = user is None
     if new_account:
         if not body.username or not body.password:
             raise HTTPException(400, "This person has no account yet: enter a username and a temporary password")
         _check_username_vs_employee(body.username, employee.employee_no)
-        if r.email:
-            _check_domain(r.email)
-        _ensure_unique(db, username=body.username, email=r.email)
-        user = User(username=body.username, full_name=body.full_name or employee.name, email=r.email,
+        if email:
+            _check_domain(email)
+        _ensure_unique(db, username=body.username, email=email)
+        user = User(username=body.username, full_name=body.full_name or employee.name, email=email,
                     employee_no=employee.employee_no, password_hash=hash_password(body.password),
                     must_change_password=True)  # temporary, like any admin-set password
         db.add(user)
@@ -228,7 +235,7 @@ def approve(request_id: int, body: AccessRequestApprove, request: Request, backg
             f"Hello {user.display_name},\n\nYour request for access to {app.name} has been approved. Sign in with your existing "
             f"account ({user.username}):\n\n{_sign_in_link(app)}\n"
         )
-    to = r.email or user.email
+    to = email
     if to:
         background.add_task(send_mail, [to], f"Your access to {app.name} is approved", body_text)
     return _out(db, r).model_copy(update={"emailed": bool(to) and mail_configured()})
