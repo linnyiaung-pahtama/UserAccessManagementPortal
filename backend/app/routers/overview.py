@@ -10,6 +10,7 @@ from ..models import Application, AuditLog, User
 from ..schemas import Overview, SystemSummary
 from ..security import utcnow
 from .applications import member_counts
+from .employees import leavers_stmt
 
 router = APIRouter(prefix="/api/admin/overview", tags=["admin: overview"])
 
@@ -36,6 +37,7 @@ def overview(db: DbSession = Depends(get_db), _: User = Depends(require_admin)):
         failed_sign_ins_24h=actions.get("login.failed", 0),
         sso_grants_24h=actions.get("sso.authorize", 0),
         denied_24h=actions.get("sso.denied", 0),
+        leavers=db.scalar(select(func.count()).select_from(leavers_stmt().subquery())),
         systems=[
             SystemSummary(id=a.id, name=a.name, is_active=a.is_active, role_count=len(a.roles),
                           member_count=counts.get(a.id, 0))

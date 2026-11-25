@@ -307,6 +307,7 @@ class Overview(BaseModel):
     failed_sign_ins_24h: int
     sso_grants_24h: int
     denied_24h: int
+    leavers: int
     systems: list[SystemSummary]
 
 

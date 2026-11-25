@@ -73,7 +73,7 @@ def discovery():
         "scopes_supported": sorted(SUPPORTED_SCOPES),
         "token_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post", "none"],
         "code_challenge_methods_supported": ["S256"],
-        "claims_supported": ["sub", "name", "preferred_username", "email", "roles", "permissions", "auth_time", "nonce"],
+        "claims_supported": ["sub", "name", "preferred_username", "email", "employee_no", "roles", "permissions", "auth_time", "nonce"],
     }
 
 
@@ -198,6 +198,16 @@ def _authenticate_client(request: Request, db: DbSession, client_id: str | None,
     return app
 
 
+def _optional_identity(user: User) -> dict:
+    """Claims that exist only when the account has them (staff may have no email)."""
+    claims = {}
+    if user.email is not None:
+        claims["email"] = user.email
+    if user.employee_no is not None:
+        claims["employee_no"] = user.employee_no
+    return claims
+
+
 def _issue_tokens(db: DbSession, app: Application, user: User, scope: str,
                   auth_time, nonce: str | None = None) -> JSONResponse:
     roles = user.roles_in(app.id)
@@ -206,9 +216,9 @@ def _issue_tokens(db: DbSession, app: Application, user: User, scope: str,
     identity = {
         "preferred_username": user.username,
         "name": user.display_name,  # full name (standard OIDC); the username is preferred_username
-        "email": user.email,
         "roles": roles,
         "permissions": user.permissions_in(app.id),
+        **_optional_identity(user),
     }
     access_token = signing_keys.sign({
         "iss": settings.issuer, "sub": str(user.id), "aud": app.client_id, "client_id": app.client_id,
@@ -317,9 +327,9 @@ def userinfo(request: Request, db: DbSession = Depends(get_db)):
         "sub": str(user.id),
         "preferred_username": user.username,
         "name": user.display_name,
-        "email": user.email,
         "roles": user.roles_in(app.id),
         "permissions": user.permissions_in(app.id),
+        **_optional_identity(user),
     }
 
 

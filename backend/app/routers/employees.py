@@ -98,10 +98,15 @@ def list_employees(q: str | None = None, filter: str = Query("all", pattern="^(a
     return employee_outs(db, list(db.scalars(stmt)))
 
 
+def leavers_stmt():
+    """Employees off the staff list whose account is still enabled (flagged, never disabled automatically)."""
+    return (select(Employee).join(User, User.employee_no == Employee.employee_no)
+            .where(Employee.on_list.is_(False), User.is_active.is_(True)))
+
+
 @router.get("/leavers", response_model=list[EmployeeOut])
 def leavers(db: DbSession = Depends(get_db), _: User = Depends(require_admin)):
-    stmt = (select(Employee).join(User, User.employee_no == Employee.employee_no)
-            .where(Employee.on_list.is_(False), User.is_active.is_(True)).order_by(Employee.employee_no))
+    stmt = leavers_stmt().order_by(Employee.employee_no)
     return employee_outs(db, list(db.scalars(stmt)))
 
 

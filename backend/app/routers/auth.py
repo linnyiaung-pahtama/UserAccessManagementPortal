@@ -20,9 +20,10 @@ router = APIRouter(prefix="/api", tags=["auth"])
 def login(body: LoginRequest, request: Request, response: Response, db: DbSession = Depends(get_db)):
     login_name = body.username.strip()
     # Capitals don't matter ("Mya" signs in as "mya"), whatever the database's own text comparison does.
-    user = db.scalar(
-        select(User).where(or_(func.lower(User.username) == login_name.lower(), User.email == login_name.lower()))
-    )
+    matches = [func.lower(User.username) == login_name.lower(), User.email == login_name.lower()]
+    if len(login_name) == 8 and login_name.isascii() and login_name.isdigit():
+        matches.append(User.employee_no == login_name)  # staff sign in with their Employee No.
+    user = db.scalar(select(User).where(or_(*matches)))
     if user is None:
         burn_password_check(body.password)
     if user is None or not verify_password(body.password, user.password_hash) or not user.is_active:
