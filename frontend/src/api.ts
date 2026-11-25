@@ -29,6 +29,14 @@ export const api = {
   patch: <T>(path: string, body: unknown) => request<T>("PATCH", path, body),
   put: <T>(path: string, body: unknown) => request<T>("PUT", path, body),
   del: (path: string) => request<void>("DELETE", path),
+  upload: async <T>(path: string, file: File): Promise<T> => {
+    const form = new FormData();
+    form.append("file", file);
+    const res = await fetch(path, { method: "POST", credentials: "same-origin", body: form });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new ApiError(res.status, typeof data?.detail === "string" ? data.detail : res.statusText);
+    return data as T;
+  },
 };
 
 export function errorMessage(err: unknown): string {
@@ -46,7 +54,9 @@ export interface User {
   username: string;
   full_name: string; // "" for older accounts: show the username instead
 
-  email: string;
+  email: string | null; // none for an account linked to an employee with no email
+  employee_no?: string | null;
+  not_staff_reason?: string | null;
   is_active: boolean;
   is_admin: boolean;
   must_change_password: boolean; // admin-set password: must be replaced before using the portal or any system
@@ -78,6 +88,7 @@ export interface Overview {
   failed_sign_ins_24h: number;
   sso_grants_24h: number;
   denied_24h: number;
+  leavers: number; // employees off the staff list whose account is still enabled
   systems: { id: number; name: string; is_active: boolean; role_count: number; member_count: number }[];
 }
 
@@ -121,7 +132,7 @@ export interface Member {
   user_id: number;
   username: string;
   full_name: string;
-  email: string;
+  email: string | null;
   is_active: boolean;
   roles: string[];
 }
@@ -167,6 +178,57 @@ export interface AccessRequest {
   current_roles: string[]; // the account's roles in this system already
   roles: { id: number; name: string }[]; // the system's roles, to choose from when approving
   emailed?: boolean; // after approve/decline: whether the requester is being emailed (a mail server is set)
+}
+
+// ---------------------------------------------------------------- staff list (employees)
+
+export interface Employee {
+  employee_no: string;
+  name: string;
+  position: string;
+  department: string;
+  sub_department: string;
+  work_location: string;
+  old_employee_no: string | null;
+  email: string | null;
+  on_list: boolean;
+  user_id: number | null;
+  username: string | null;
+  user_active: boolean | null;
+}
+
+export interface StaffRow {
+  employee_no: string;
+  name: string;
+  position: string;
+  department: string;
+  sub_department: string;
+  work_location: string;
+  old_employee_no: string | null;
+  email: string | null;
+}
+
+export interface StaffPreview {
+  file_name: string;
+  total: number;
+  rows: StaffRow[];
+  problems: { row: number; employee_no: string; message: string }[];
+  added: StaffRow[];
+  changed: { employee_no: string; name: string; field: string; old: string | null; new: string | null }[];
+  left: Employee[];
+  linked_accounts_differ: { user_id: number; username: string; field: string; account_value: string | null; list_value: string | null }[];
+}
+
+export interface StaffUpload {
+  id: number;
+  uploaded_at: string;
+  uploaded_by: string;
+  file_name: string;
+  added: number;
+  changed: number;
+  left: number;
+  problems: number;
+  total: number;
 }
 
 export function parseDate(value: string): Date {

@@ -31,7 +31,7 @@ export default function UserDetailPage() {
 
   function load(u: UserDetail) {
     setUser(u);
-    setProfile({ username: u.username, full_name: u.full_name, email: u.email, is_active: u.is_active, is_admin: u.is_admin, password: "" });
+    setProfile({ username: u.username, full_name: u.full_name, email: u.email ?? "", is_active: u.is_active, is_admin: u.is_admin, password: "" });
     setSelected(new Set(u.role_ids));
   }
 

@@ -52,6 +52,16 @@ export default function OverviewPage() {
           tone={data.failed_sign_ins_24h + data.denied_24h > 0 ? "red" : undefined}
           to="/admin/audit"
         />
+        {data.leavers > 0 && (
+          <Stat
+            icon="alert"
+            label="Leavers to review"
+            value={data.leavers}
+            sub="off the staff list, account still enabled"
+            tone="red"
+            to="/admin/employees"
+          />
+        )}
       </div>
 
       <div className="two-col">

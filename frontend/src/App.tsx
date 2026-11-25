@@ -11,6 +11,7 @@ import AccessRequestsPage from "./pages/admin/AccessRequestsPage";
 import ApplicationDetailPage from "./pages/admin/ApplicationDetailPage";
 import ApplicationsPage from "./pages/admin/ApplicationsPage";
 import AuditPage from "./pages/admin/AuditPage";
+import EmployeesPage from "./pages/admin/EmployeesPage";
 import OverviewPage from "./pages/admin/OverviewPage";
 import UserDetailPage from "./pages/admin/UserDetailPage";
 import UsersPage from "./pages/admin/UsersPage";
@@ -34,6 +35,7 @@ export default function App() {
         <Route path="admin" element={<RequireAuth admin><OverviewPage /></RequireAuth>} />
         <Route path="admin/users" element={<RequireAuth admin><UsersPage /></RequireAuth>} />
         <Route path="admin/users/:id" element={<RequireAuth admin><UserDetailPage /></RequireAuth>} />
+        <Route path="admin/employees" element={<RequireAuth admin><EmployeesPage /></RequireAuth>} />
         <Route path="admin/applications" element={<RequireAuth admin><ApplicationsPage /></RequireAuth>} />
         <Route path="admin/applications/:id" element={<RequireAuth admin><ApplicationDetailPage /></RequireAuth>} />
         <Route path="admin/access-requests" element={<RequireAuth admin><AccessRequestsPage /></RequireAuth>} />
