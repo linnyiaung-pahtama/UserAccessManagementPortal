@@ -37,7 +37,7 @@ class UserOut(ORM):
     id: int
     username: str
     full_name: str = ""  # empty for accounts made before names were used: show the username instead
-    email: str
+    email: str | None = None  # empty only for an account linked to an employee with no email
     is_active: bool
     is_admin: bool
     must_change_password: bool = False
@@ -331,3 +331,82 @@ class AccessRequestApprove(BaseModel):
 
 class AccessRequestDecline(BaseModel):
     reason: str = Field(default="", max_length=500)  # optional; included in the email to the requester
+
+
+# ---------------------------------------------------------------- staff list
+
+class StaffRowModel(BaseModel):
+    employee_no: str
+    name: str
+    position: str = ""
+    department: str = ""
+    sub_department: str = ""
+    work_location: str = ""
+    old_employee_no: str | None = None
+    email: str | None = None
+
+
+class StaffProblemModel(BaseModel):
+    row: int
+    employee_no: str
+    message: str
+
+
+class EmployeeOut(BaseModel):
+    employee_no: str
+    name: str
+    position: str
+    department: str
+    sub_department: str
+    work_location: str
+    old_employee_no: str | None
+    email: str | None
+    on_list: bool
+    user_id: int | None = None
+    username: str | None = None
+    user_active: bool | None = None
+
+
+class StaffChangeModel(BaseModel):
+    employee_no: str
+    name: str
+    field: str
+    old: str | None
+    new: str | None
+
+
+class LinkedAccountDiffModel(BaseModel):
+    user_id: int
+    username: str
+    field: str  # name or email
+    account_value: str | None
+    list_value: str | None
+
+
+class StaffPreview(BaseModel):
+    file_name: str
+    total: int
+    rows: list[StaffRowModel]
+    problems: list[StaffProblemModel]
+    added: list[StaffRowModel]
+    changed: list[StaffChangeModel]
+    left: list[EmployeeOut]
+    linked_accounts_differ: list[LinkedAccountDiffModel]
+
+
+class StaffImport(BaseModel):
+    file_name: str = Field(max_length=255)
+    rows: list[StaffRowModel]
+    problem_nos: list[str] = []
+
+
+class StaffUploadOut(ORM):
+    id: int
+    uploaded_at: datetime
+    uploaded_by: str
+    file_name: str
+    added: int
+    changed: int
+    left: int
+    problems: int
+    total: int

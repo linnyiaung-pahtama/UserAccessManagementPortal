@@ -6,8 +6,14 @@ from collections import Counter
 from dataclasses import dataclass
 
 import openpyxl
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from .config import settings
+from .deps import audit
+from .models import Employee, StaffUpload, User
+from .schemas import EmployeeOut
+from .security import utcnow
 
 
 @dataclass
@@ -144,3 +150,131 @@ def parse_staff_file(file_name: str, data: bytes) -> tuple[list[StaffRow], list[
             rows.append(r)
     problems.sort(key=lambda p: p.row)
     return rows, problems
+
+
+# ---------------------------------------------------------------- importing
+
+_FIELDS = ("name", "position", "department", "sub_department", "work_location", "old_employee_no", "email")
+
+
+@dataclass
+class StaffChange:
+    employee_no: str
+    name: str
+    field: str
+    old: str | None
+    new: str | None
+
+
+@dataclass
+class StaffDiff:
+    added: list[StaffRow]
+    changed: list[StaffChange]
+    left: list[EmployeeOut]
+    linked_accounts_differ: list[tuple[int, str, str, str | None, str | None]]
+
+
+def employee_outs(db: Session, employees: list[Employee]) -> list[EmployeeOut]:
+    """Employees with the account linked to each (if any)."""
+    nos = [e.employee_no for e in employees]
+    users = {}
+    if nos:
+        for u in db.scalars(select(User).where(User.employee_no.in_(nos))):
+            users[u.employee_no] = u
+    out = []
+    for e in employees:
+        u = users.get(e.employee_no)
+        out.append(EmployeeOut(
+            employee_no=e.employee_no, name=e.name, position=e.position, department=e.department,
+            sub_department=e.sub_department, work_location=e.work_location, old_employee_no=e.old_employee_no,
+            email=e.email, on_list=e.on_list, user_id=u.id if u else None, username=u.username if u else None,
+            user_active=u.is_active if u else None))
+    return out
+
+
+def diff_staff(db: Session, rows: list[StaffRow], problem_nos: set[str]) -> StaffDiff:
+    existing = {e.employee_no: e for e in db.scalars(select(Employee))}
+    added: list[StaffRow] = []
+    changed: list[StaffChange] = []
+    for r in rows:
+        e = existing.get(r.employee_no)
+        if e is None:
+            added.append(r)
+            continue
+        if not e.on_list:
+            changed.append(StaffChange(r.employee_no, r.name, "on_list", "left", "on the list"))
+        for f in _FIELDS:
+            old, new = getattr(e, f), getattr(r, f)
+            if (old or None) != (new or None):
+                changed.append(StaffChange(r.employee_no, r.name, f, old, new))
+    in_file = {r.employee_no for r in rows} | set(problem_nos)
+    gone = [e for n, e in existing.items() if e.on_list and n not in in_file]
+    gone.sort(key=lambda e: e.employee_no)
+
+    by_no = {r.employee_no: r for r in rows}
+    differ: list[tuple[int, str, str, str | None, str | None]] = []
+    if by_no:
+        for u in db.scalars(select(User).where(User.employee_no.in_(list(by_no))).order_by(User.id)):
+            r = by_no[u.employee_no]
+            if (u.full_name or "").strip() != r.name:
+                differ.append((u.id, u.username, "name", u.full_name, r.name))
+            if (u.email or None) != (r.email or None):
+                differ.append((u.id, u.username, "email", u.email, r.email))
+    return StaffDiff(added, changed, employee_outs(db, gone), differ)
+
+
+def link_by_email(db: Session) -> int:
+    """Link accounts that have no employee yet to the employee with the same email, when that is unambiguous:
+    the employee has no account and exactly one unlinked account has the email."""
+    linked_nos = {n for (n,) in db.execute(select(User.employee_no).where(User.employee_no.is_not(None)))}
+    by_email: dict[str, list[User]] = {}
+    for u in db.scalars(select(User).where(User.employee_no.is_(None), User.email.is_not(None))):
+        by_email.setdefault(u.email.lower(), []).append(u)
+    count = 0
+    for e in db.scalars(select(Employee).where(Employee.email.is_not(None)).order_by(Employee.employee_no)):
+        if e.employee_no in linked_nos:
+            continue
+        users = by_email.get(e.email.lower(), [])
+        if len(users) == 1:
+            users[0].employee_no = e.employee_no
+            users[0].not_staff_reason = None
+            linked_nos.add(e.employee_no)
+            count += 1
+    return count
+
+
+def apply_staff(db: Session, rows: list[StaffRow], problem_nos: set[str], admin: User, file_name: str,
+                request) -> StaffUpload:
+    """Save the list in one transaction: add and update employees, flag leavers (never disabling accounts),
+    leave employees with problem rows as they were, link accounts by email, and record the upload."""
+    diff = diff_staff(db, rows, problem_nos)
+    existing = {e.employee_no: e for e in db.scalars(select(Employee))}
+    now = utcnow()
+    for r in rows:
+        e = existing.get(r.employee_no)
+        if e is None:
+            e = Employee(employee_no=r.employee_no)
+            db.add(e)
+        if e.id is None or not e.on_list or not _same(e, r):
+            e.updated_at = now
+        for f in _FIELDS:
+            setattr(e, f, getattr(r, f))
+        e.on_list = True
+    for out in diff.left:
+        existing[out.employee_no].on_list = False
+        existing[out.employee_no].updated_at = now
+    db.flush()
+    link_by_email(db)
+    changed_people = len({c.employee_no for c in diff.changed})
+    upload = StaffUpload(uploaded_by=admin.username, file_name=file_name[:255], added=len(diff.added),
+                         changed=changed_people, left=len(diff.left), problems=len(problem_nos), total=len(rows))
+    db.add(upload)
+    audit(db, admin, "staff.upload", file_name,
+          f"added {upload.added}, changed {upload.changed}, left {upload.left}, problems {upload.problems}, "
+          f"total {upload.total}", request)
+    db.commit()
+    return upload
+
+
+def _same(e: Employee, r: StaffRow) -> bool:
+    return all((getattr(e, f) or None) == (getattr(r, f) or None) for f in _FIELDS)
