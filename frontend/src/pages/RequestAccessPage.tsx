@@ -1,8 +1,10 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, EMAIL_DOMAIN, EMAIL_PATTERN, errorMessage, type RequestableSystem } from "../api";
+import AuthShell from "../components/AuthShell";
 import Icon from "../components/Icon";
-import { Alert } from "../components/ui";
+import { Alert, SuccessCheck, SystemIcon } from "../components/ui";
+import { burst } from "../fx";
 import { safeNext } from "./LoginPage";
 
 /** The client_id of the system that sent the person to sign in (next=/oauth/authorize?client_id=...), if any. */
@@ -41,6 +43,8 @@ export default function RequestAccessPage() {
     setBusy(true);
     try {
       await api.post("/api/access-requests", { email, application_id: Number(systemId) });
+      const btn = (e.target as HTMLFormElement).querySelector("button.primary")?.getBoundingClientRect();
+      if (btn) burst(btn.left + btn.width / 2, btn.top + btn.height / 2);
       setSent(true);
     } catch (err) {
       setError(errorMessage(err));
@@ -52,43 +56,48 @@ export default function RequestAccessPage() {
   const systemName = systems?.find((s) => String(s.id) === systemId)?.name;
 
   return (
-    <div className="auth-page">
-      <aside className="auth-hero">
-        <div className="brand light">
-          <span className="brand-logo"><Icon name="shield" size={16} /></span>
-          Access Portal
+    <AuthShell
+      title={sent ? "Request sent" : "Request access"}
+      subtitle={sent ? "An administrator will review it shortly" : "Pick an application and an administrator will review your request"}
+      after={
+        <div className="flow-steps" aria-hidden="true">
+          {["Choose application", "Admin reviews", "You're emailed"].map((label, i) => {
+            const at = sent ? 1 : 0;
+            return (
+              <Fragment key={label}>
+                {i > 0 && <Icon name="arrowRight" className={`flow-arrow${at >= i ? " lit" : ""}`} />}
+                <span className={`flow-step${at === i ? " on" : at > i ? " done" : ""}`}>
+                  <span className="num">{at > i ? <Icon name="check" size={12} /> : i + 1}</span>
+                  {label}
+                </span>
+              </Fragment>
+            );
+          })}
         </div>
-        <div>
-          <h2>Ask for access to a company system.</h2>
-          <ul className="hero-points">
-            <li><Icon name="check" /> Tell us your company email and the system</li>
-            <li><Icon name="check" /> An administrator reviews your request</li>
-            <li><Icon name="check" /> They'll contact you with your sign-in details</li>
-          </ul>
+      }
+    >
+      {sent ? (
+        <div className="auth-card center">
+          <SuccessCheck />
+          <h2 style={{ marginTop: 14 }}>You're on the list</h2>
+          <p>
+            Your request for <strong>{systemName ?? "access"}</strong> has been sent to the administrators. They'll review it and
+            contact you at <strong>{email}</strong>.
+          </p>
+          <Link className="btn primary block large" to={backToLogin}><Icon name="arrowLeft" /> Back to sign in</Link>
         </div>
-        <div className="hero-foot">Need help? Contact your IT administrator.</div>
-      </aside>
-
-      <main className="auth-main">
-        {sent ? (
-          <div className="auth-form">
-            <h1>Request sent</h1>
-            <p className="muted">
-              Your request for {systemName ?? "access"} has been sent to the administrators. They'll review it and
-              contact you at <strong>{email}</strong>.
-            </p>
-            <Link className="btn block large" to={backToLogin}>Back to sign in</Link>
-          </div>
-        ) : (
-          <form className="auth-form" onSubmit={handleSubmit}>
-            <h1>Request access</h1>
-            <p className="muted">An administrator will review your request.</p>
-            <Alert>{error}</Alert>
-            {systems?.length === 0 && (
-              <Alert kind="info">No system takes access requests here at the moment. Please contact your IT administrator.</Alert>
-            )}
-            <label>
-              Company email
+      ) : (
+        <form className="auth-card wide" onSubmit={handleSubmit}>
+          <h2>Request access</h2>
+          <p>Tell us who you are and which application you need.</p>
+          <Alert>{error}</Alert>
+          {systems?.length === 0 && (
+            <Alert kind="info">No application takes access requests here at the moment. Please contact your IT administrator.</Alert>
+          )}
+          <label>
+            Company email
+            <div className="field-icon">
+              <Icon name="mail" size={16} />
               <input
                 type="email"
                 value={email}
@@ -100,23 +109,30 @@ export default function RequestAccessPage() {
                 autoComplete="email"
                 required
               />
-            </label>
-            <label>
-              System
-              <select value={systemId} onChange={(e) => setSystemId(e.target.value)} required disabled={!systems}>
-                <option value="" disabled>{systems ? "Choose a system" : "Loading…"}</option>
-                {systems?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-            </label>
-            <button className="btn primary block large" disabled={busy || !systems?.length}>
-              {busy ? <><span className="spinner light" /> Sending…</> : "Send request"}
-            </button>
-            <p className="auth-alt">
-              Already have an account? <Link to={backToLogin}>Sign in</Link>
-            </p>
-          </form>
-        )}
-      </main>
-    </div>
+            </div>
+          </label>
+          <div className="label">Application</div>
+          {!systems && <div className="skeleton" style={{ height: 64, marginBottom: 16 }} />}
+          {systems && systems.length > 0 && (
+            <div className="system-choice" role="radiogroup" aria-label="Application">
+              {systems.map((s) => (
+                <label key={s.id} className={`system-option${String(s.id) === systemId ? " on" : ""}`}>
+                  <input type="radio" name="system" value={s.id} checked={String(s.id) === systemId} onChange={() => setSystemId(String(s.id))} required />
+                  <SystemIcon name={s.name} size={18} />
+                  <span>{s.name}</span>
+                  <span className="tick"><Icon name="check" size={12} /></span>
+                </label>
+              ))}
+            </div>
+          )}
+          <button className="btn primary block large" disabled={busy || !systems?.length || !systemId}>
+            {busy ? <><span className="spinner light" /> Sending…</> : <>Send request <Icon name="arrowRight" /></>}
+          </button>
+          <p className="auth-alt">
+            Already have an account? <Link to={backToLogin}>Sign in</Link>
+          </p>
+        </form>
+      )}
+    </AuthShell>
   );
 }

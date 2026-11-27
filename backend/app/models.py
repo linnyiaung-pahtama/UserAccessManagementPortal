@@ -82,6 +82,9 @@ class Application(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     # Shown on the public Request access page, so people without access can ask for it (routers/access_requests.py).
     allow_access_requests: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Its place (1, 2, 3 ...) among the tiles floating around the sign-in card, chosen by an admin; NULL = not shown
+    # there. How many tiles the page shows = how many systems have a place (routers/sign_in_tiles.py).
+    sign_in_tile: Mapped[int | None] = mapped_column(nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
     roles: Mapped[list["Role"]] = relationship(

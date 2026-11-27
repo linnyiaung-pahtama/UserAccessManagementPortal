@@ -1,9 +1,80 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
-import { api, EMAIL_DOMAIN, EMAIL_PATTERN, errorMessage, generatePassword, type Application, type UserDetail, type UserListItem } from "../../api";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import {
+  api, EMAIL_DOMAIN, EMAIL_PATTERN, errorMessage, formatDate, generatePassword, parseDate,
+  type Application, type AuditEntry, type UserDetail, type UserListItem,
+} from "../../api";
 import { useFeedback } from "../../components/feedback";
 import Icon from "../../components/Icon";
-import { Alert, Avatar, Badge, EmptyState, Modal, PageHeader, PasswordInput, Spinner, StatusBadge, TimeAgo } from "../../components/ui";
+import { Alert, Avatar, Badge, EmptyState, Modal, PageHeader, PasswordInput, Spinner, StatusBadge, SystemIcon, Tabs, TimeAgo } from "../../components/ui";
+import { actionTone, describe } from "./AuditPage";
+import { IntegrationStrip, Stat } from "./OverviewPage";
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+function UserPanel({ user: u, onOpen }: { user: UserListItem; onOpen: () => void }) {
+  const [tab, setTab] = useState<"access" | "profile">("access");
+  const name = u.full_name || u.username;
+  return (
+    <aside className="card user-panel">
+      <div className="user-panel-head">
+        <Avatar name={name} size={52} />
+        <div className="grow">
+          <h2>{name}</h2>
+          <div className="row small" style={{ marginTop: 4 }}>
+            <StatusBadge active={u.is_active} />
+            {u.is_admin && <Badge tone="blue">Administrator</Badge>}
+          </div>
+        </div>
+      </div>
+      <Tabs
+        tabs={[
+          { id: "access", label: <>App Access <span className="count">{u.access.length}</span></> },
+          { id: "profile", label: "Profile" },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      <div className="user-panel-body" key={tab}>
+        {tab === "access" ? (
+          u.access.length === 0 ? (
+            <EmptyState icon="lock" title="No application access">Assign a role to give this user access.</EmptyState>
+          ) : (
+            <table className="access-table">
+              <thead><tr><th>Application</th><th>Role</th></tr></thead>
+              <tbody>
+                {u.access.map((a) => (
+                  <tr key={a.application_id}>
+                    <td>
+                      <div className="row" style={{ flexWrap: "nowrap" }}>
+                        <span style={{ transform: "scale(.7)", margin: "-8px -6px" }}><SystemIcon name={a.application_name} /></span>
+                        <strong>{a.application_name}</strong>
+                      </div>
+                    </td>
+                    <td><div className="chips">{a.roles.map((r) => <Badge key={r} tone="blue">{cap(r)}</Badge>)}</div></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )
+        ) : (
+          <dl className="kv" style={{ marginTop: 0 }}>
+            <dt>Username</dt><dd><code>{u.username}</code></dd>
+            <dt>Email</dt><dd>{u.email}</dd>
+            <dt>Created</dt><dd>{formatDate(u.created_at)}</dd>
+            <dt>Last sign-in</dt><dd><TimeAgo value={u.last_login_at} /></dd>
+            <dt>Password</dt><dd>{u.must_change_password ? <Badge tone="amber">Must change at next sign-in</Badge> : <Badge tone="green">Set by user</Badge>}</dd>
+          </dl>
+        )}
+      </div>
+      <div className="panel-foot">
+        <button className="btn" onClick={onOpen}><Icon name="user" /> Full profile</button>
+        <button className="btn primary" onClick={onOpen}><Icon name="key" /> Manage access</button>
+      </div>
+      <div className="panel-note">Disabling a user blocks sign-in across all connected apps.</div>
+    </aside>
+  );
+}
 
 const emptyForm = { username: "", full_name: "", email: "", password: "", is_admin: false };
 
@@ -19,8 +90,21 @@ type FilterId = keyof typeof FILTERS;
 export default function UsersPage() {
   const navigate = useNavigate();
   const { toast } = useFeedback();
+  const [params] = useSearchParams();
   const [users, setUsers] = useState<UserListItem[] | null>(null);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(params.get("q") ?? "");
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [appCount, setAppCount] = useState(0);
+  const [pending, setPending] = useState(0);
+  const [activity, setActivity] = useState<AuditEntry[]>([]);
+
+  useEffect(() => setQ(params.get("q") ?? ""), [params]);
+
+  useEffect(() => {
+    api.get<Application[]>("/api/admin/applications").then((a) => setAppCount(a.length)).catch(() => {});
+    api.get<{ open: number }>("/api/admin/access-requests/count").then((r) => setPending(r.open)).catch(() => {});
+    api.get<AuditEntry[]>("/api/admin/audit?limit=5").then(setActivity).catch(() => {});
+  }, []);
   const [filter, setFilter] = useState<FilterId>("all");
   const [error, setError] = useState("");
 
@@ -74,77 +158,143 @@ export default function UsersPage() {
   }
 
   const shown = users?.filter(FILTERS[filter].match) ?? [];
+  const selected = shown.find((u) => u.id === selectedId) ?? shown[0] ?? null;
+
+  function exportCsv() {
+    if (!users) return;
+    const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const rows = [["Name", "Username", "Email", "Status", "Admin", "Applications", "Last sign-in"]].concat(
+      shown.map((u) => [
+        u.full_name, u.username, u.email, u.is_active ? "Active" : "Disabled", u.is_admin ? "Yes" : "No",
+        u.access.map((a) => `${a.application_name} (${a.roles.join("/")})`).join("; "),
+        u.last_login_at ? formatDate(u.last_login_at) : "Never",
+      ]),
+    );
+    const blob = new Blob([rows.map((r) => r.map(esc).join(",")).join("\r\n")], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `users-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast(`Exported ${shown.length} user${shown.length === 1 ? "" : "s"}.`);
+  }
+
+  const kpi = {
+    active: users?.filter((u) => u.is_active).length ?? 0,
+    disabled: users?.filter((u) => !u.is_active).length ?? 0,
+  };
 
   return (
     <>
       <PageHeader
-        title="Users"
-        subtitle="Company accounts. One account signs in to every system it holds a role in."
-        actions={<button className="btn primary" onClick={openForm}><Icon name="plus" /> New user</button>}
+        title="User Access Management"
+        subtitle="Manage application access from one place. One account signs in to every system it holds a role in."
+        actions={<>
+          <button className="btn" onClick={exportCsv} disabled={!users?.length}><Icon name="download" /> Export users</button>
+          <button className="btn primary" onClick={openForm}><Icon name="plus" /> Add User</button>
+        </>}
       />
       <Alert>{error}</Alert>
 
-      <div className="card flush">
-        <div className="toolbar">
-          <div className="segmented">
-            {(Object.keys(FILTERS) as FilterId[]).map((id) => (
-              <button key={id} className={filter === id ? "active" : ""} onClick={() => setFilter(id)}>
-                {FILTERS[id].label}
-                {users && <span className="count">{users.filter(FILTERS[id].match).length}</span>}
-              </button>
-            ))}
+      <div className="stats stagger">
+        <Stat icon="user" label="Active users" value={kpi.active} sub={`${users?.length ?? 0} accounts in total`} />
+        <Stat icon="layers" label="Connected apps" value={appCount} sub="registered for SSO" tone="green" to="/admin/applications" />
+        <Stat icon="clock" label="Pending requests" value={pending} sub="waiting for review" tone="amber" to="/admin/access-requests" />
+        <Stat icon="ban" label="Disabled users" value={kpi.disabled} sub="blocked from every app" tone="red" />
+      </div>
+
+      <div className="users-split">
+        <div>
+          <div className="card flush">
+            <div className="toolbar">
+              <div className="segmented">
+                {(Object.keys(FILTERS) as FilterId[]).map((id) => (
+                  <button key={id} className={filter === id ? "active" : ""} onClick={() => setFilter(id)}>
+                    {FILTERS[id].label}
+                    {users && <span className="count">{users.filter(FILTERS[id].match).length}</span>}
+                  </button>
+                ))}
+              </div>
+              <div className="search-box">
+                <Icon name="search" />
+                <input placeholder="Search name or email…" value={q} onChange={(e) => setQ(e.target.value)} />
+              </div>
+            </div>
+
+            {!users && !error && <Spinner />}
+            {users && shown.length === 0 && (
+              <EmptyState icon="users" title="No users found">{q ? "Try a different search." : "Nobody matches this filter."}</EmptyState>
+            )}
+            {shown.length > 0 && (
+              <div className="table-wrap">
+                <table className="table hover stack-sm users-table">
+                  <thead>
+                    <tr>
+                      <th>User</th>
+                      <th className="col-status">Status</th>
+                      <th className="col-apps">Apps</th>
+                      <th className="col-last">Last sign-in</th>
+                      <th className="col-go"><span className="sr-only">Open</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shown.map((u) => (
+                      <tr
+                        key={u.id}
+                        onClick={() => setSelectedId(u.id)}
+                        onDoubleClick={() => navigate(`/admin/users/${u.id}`)}
+                        className={`clickable${selected?.id === u.id ? " selected" : ""}`}
+                      >
+                        <td>
+                          <div className="person">
+                            <Avatar name={u.full_name || u.username} size={36} />
+                            <div className="person-text">
+                              <div className="person-name">
+                                <span className="truncate" title={u.full_name || u.username}>{u.full_name || u.username}</span>
+                                {u.is_admin && <Badge tone="blue">Admin</Badge>}
+                              </div>
+                              <div className="muted small truncate" title={u.email}>{u.email}</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="col-status">{u.must_change_password && u.is_active ? <Badge tone="amber" dot>Pending</Badge> : <StatusBadge active={u.is_active} />}</td>
+                        <td className="col-apps"><strong>{u.access.length}</strong></td>
+                        <td className="col-last muted nowrap"><TimeAgo value={u.last_login_at} /></td>
+                        <td className="col-go right">
+                          <button className="btn ghost icon-btn" title="Open full profile" onClick={(e) => { e.stopPropagation(); navigate(`/admin/users/${u.id}`); }}>
+                            <Icon name="chevronRight" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {users && <div className="list-pad muted small" style={{ borderTop: "1px solid var(--border)" }}>Showing {shown.length} of {users.length} users</div>}
           </div>
-          <div className="search-box">
-            <Icon name="search" />
-            <input placeholder="Search name, username or email…" value={q} onChange={(e) => setQ(e.target.value)} />
+
+          <div className="card activity-card">
+            <div className="card-header">
+              <h2>Recent access activity</h2>
+              <Link to="/admin/audit" className="small">View all <Icon name="chevronRight" size={13} /></Link>
+            </div>
+            {activity.length === 0 && <p className="muted small">No activity yet.</p>}
+            {activity.map((e) => {
+              const { verb, target } = describe(e);
+              return (
+                <div key={e.id} className="activity-row">
+                  <span className={`dot ${actionTone(e.action)}`} style={{ marginTop: 0 }} />
+                  <time>{parseDate(e.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>
+                  <span className="grow">{target} <span className="muted">· {verb}</span></span>
+                  <span className="muted small">{e.actor_username || "System"}</span>
+                </div>
+              );
+            })}
           </div>
         </div>
 
-        {!users && !error && <Spinner />}
-        {users && shown.length === 0 && (
-          <EmptyState icon="users" title="No users found">{q ? "Try a different search." : "Nobody matches this filter."}</EmptyState>
-        )}
-        {shown.length > 0 && (
-          <div className="table-wrap">
-            <table className="table hover stack-sm">
-              <thead>
-                <tr><th>User</th><th>System access</th><th>Status</th><th className="hide-md">Last sign-in</th></tr>
-              </thead>
-              <tbody>
-                {shown.map((u) => (
-                  <tr key={u.id} onClick={() => navigate(`/admin/users/${u.id}`)} className="clickable">
-                    <td>
-                      <div className="person">
-                        <Avatar name={u.full_name || u.username} size={34} />
-                        <div>
-                          <div className="person-name">
-                            {u.full_name || u.username} {u.is_admin && <Badge tone="blue">Admin</Badge>}
-                          </div>
-                          <div className="muted small">{u.full_name && <>{u.username} · </>}{u.email}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td>
-                      {u.access.length === 0 ? (
-                        <span className="muted small">No access</span>
-                      ) : (
-                        <div className="chips">
-                          {u.access.map((a) => (
-                            <span key={a.application_id} className="access-chip" title={`${a.application_name}: ${a.roles.join(", ")}`}>
-                              <strong>{a.application_name}</strong> {a.roles.join(", ")}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </td>
-                    <td><StatusBadge active={u.is_active} /></td>
-                    <td className="muted nowrap hide-md"><TimeAgo value={u.last_login_at} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {selected && <UserPanel key={selected.id} user={selected} onOpen={() => navigate(`/admin/users/${selected.id}`)} />}
       </div>
 
       <Modal
@@ -242,6 +392,8 @@ export default function UsersPage() {
           </label>
         </form>
       </Modal>
+
+      <IntegrationStrip />
     </>
   );
 }

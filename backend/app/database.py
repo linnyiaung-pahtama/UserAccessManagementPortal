@@ -53,6 +53,7 @@ def create_schema() -> None:
         ("applications", "allow_access_requests", {"sqlite": "BOOLEAN NOT NULL DEFAULT 0",
                                                    "postgresql": "BOOLEAN NOT NULL DEFAULT false",
                                                    "mssql": "BIT NOT NULL DEFAULT 0"}),
+        ("applications", "sign_in_tile", {"sqlite": "INTEGER", "postgresql": "INTEGER", "mssql": "INT NULL"}),
     ]
     dialect = engine.dialect.name
     for table, column, definitions in added:

@@ -4,7 +4,7 @@ import { api, errorMessage, type Application, type ApplicationWithSecret, type M
 import { useFeedback } from "../../components/feedback";
 import Icon from "../../components/Icon";
 import {
-  Alert, Avatar, Badge, CopyField, EmptyState, Modal, PageHeader, SecretReveal, Spinner, StatusBadge, Tabs,
+  Alert, Avatar, Badge, CopyField, EmptyState, HeroCard, Modal, SecretReveal, Spinner, StatusBadge, Tabs,
 } from "../../components/ui";
 import PermissionsTab from "./PermissionsTab";
 import QuickStart from "../../components/QuickStart";
@@ -165,7 +165,7 @@ export default function ApplicationDetailPage() {
   }
 
   if (error) return <Alert>{error}</Alert>;
-  if (!app) return <Spinner />;
+  if (!app) return <div className="card"><Spinner /></div>;
 
   const holders = (role: Role) => members.filter((m) => m.roles.includes(role.name)).length;
   const shownMembers = members.filter((m) =>
@@ -174,19 +174,23 @@ export default function ApplicationDetailPage() {
 
   return (
     <>
-      <PageHeader
-        back={<Link to="/admin/applications"><Icon name="arrowLeft" size={14} /> Systems</Link>}
-        title={
-          <span className="title-with-avatar">
-            <Avatar name={app.name} size={44} square />
-            <span>
-              {app.name}
-              <span className="title-badges"><StatusBadge active={app.is_active} /></span>
-            </span>
-          </span>
-        }
-        subtitle={<>{app.description || "No description"} · <code>{app.client_id}</code></>}
-        actions={app.home_url && <a className="btn" href={app.home_url} target="_blank" rel="noreferrer"><Icon name="external" /> Open</a>}
+      <div className="back"><Link to="/admin/applications"><Icon name="arrowLeft" size={14} /> Applications</Link></div>
+      <HeroCard
+        square
+        avatar={<Avatar name={app.name} size={78} square />}
+        title={app.name}
+        badges={<StatusBadge active={app.is_active} />}
+        meta={<>
+          <span>{app.description || "No description"}</span>
+          <span><Icon name="key" size={14} /> <code>{app.client_id}</code></span>
+        </>}
+        actions={app.home_url && <a className="btn" href={app.home_url} target="_blank" rel="noreferrer"><Icon name="external" /> Open app</a>}
+        stats={[
+          { label: "Roles", value: app.roles.length },
+          { label: "Permissions", value: app.permissions.length },
+          { label: "Users with access", value: members.length },
+          { label: "Client type", value: app.is_confidential ? "Confidential" : "Public · PKCE" },
+        ]}
       />
 
       <Tabs<Tab>

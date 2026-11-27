@@ -3,7 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Access Portal</title>
+    <title>Access Portal · Pahtama Group</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/favicon.png" />
+    <meta name="theme-color" content="#0089d0" />
+    <script>
+      // Set the theme before the first paint so there's no flash of the wrong one.
+      (function () {
+        var m = "system";
+        try { m = localStorage.getItem("uam-theme") || "system"; } catch (e) {}
+        var dark = m === "dark" || (m !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

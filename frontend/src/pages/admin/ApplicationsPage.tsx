@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api, errorMessage, type Application, type ApplicationWithSecret } from "../../api";
 import Icon from "../../components/Icon";
 import { Alert, Avatar, Badge, EmptyState, Modal, PageHeader, SecretReveal, Spinner } from "../../components/ui";
+import SignInTilesModal from "./SignInTilesModal";
 
 const emptyForm = { name: "", description: "", home_url: "", redirect_uris: "", web_origins: "", confidential: true };
 
@@ -18,6 +19,8 @@ function originOf(url: string): string | null {
 function defaultOrigins(redirectUris: string[]): string[] {
   return [...new Set(redirectUris.map(originOf).filter((o): o is string => !!o))];
 }
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** Preview of the client ID the portal will generate from the name (the portal adds -2, -3 … if it's taken). */
 function clientIdPreview(name: string) {
@@ -35,9 +38,12 @@ export default function ApplicationsPage() {
   const [formError, setFormError] = useState("");
   const [created, setCreated] = useState<ApplicationWithSecret | null>(null);
 
-  useEffect(() => {
+  const [showTiles, setShowTiles] = useState(false);
+
+  function load() {
     api.get<Application[]>("/api/admin/applications").then(setApps).catch((e) => setError(errorMessage(e)));
-  }, []);
+  }
+  useEffect(load, []);
 
   function openForm() {
     setForm(emptyForm);
@@ -68,10 +74,21 @@ export default function ApplicationsPage() {
   return (
     <>
       <PageHeader
-        title="Systems"
-        subtitle="Company systems that sign users in through the portal, each with its own roles."
-        actions={<button className="btn primary" onClick={openForm}><Icon name="plus" /> Register system</button>}
+        title="Applications & Roles"
+        subtitle="Connected applications that sign users in through the portal, each with its own roles and permissions."
+        actions={
+          <>
+            <button className="btn" onClick={() => setShowTiles(true)} disabled={!apps}>
+              <Icon name="monitor" /> Sign-in page tiles
+            </button>
+            <button className="btn primary" onClick={openForm}><Icon name="plus" /> Register system</button>
+          </>
+        }
       />
+      {showTiles && apps && (
+        <SignInTilesModal apps={apps} onClose={() => setShowTiles(false)} onSaved={load}
+                          onRegister={() => { setShowTiles(false); openForm(); }} />
+      )}
       <Alert>{error}</Alert>
       {!apps && !error && <Spinner />}
 
@@ -83,27 +100,29 @@ export default function ApplicationsPage() {
         </div>
       )}
 
-      <div className="system-grid">
+      <div className="system-grid stagger">
         {apps?.map((a) => (
-          <Link key={a.id} to={`/admin/applications/${a.id}`} className="card system-card clickable">
+          <Link key={a.id} to={`/admin/applications/${a.id}`} className="card system-card clickable tilt">
             <div className="system-card-head">
               <Avatar name={a.name} size={40} square />
               <div className="grow">
                 <h3>{a.name}</h3>
-                <code className="small">{a.client_id}</code>
+                <div className="system-card-sub">
+                  <code className="small" title={`Client ID: ${a.client_id}`}>{a.client_id}</code>
+                  {a.sign_in_tile != null && (
+                    <span className="tile-flag" title="Shown as a tile on the sign-in page">
+                      <Icon name="monitor" size={12} /> Sign-in tile
+                    </span>
+                  )}
+                </div>
               </div>
-              {a.is_active ? <Badge tone="green">Active</Badge> : <Badge tone="red">Disabled</Badge>}
+              {a.is_active ? <Badge tone="green" dot>Active</Badge> : <Badge tone="red" dot>Disabled</Badge>}
             </div>
             <p className="muted small clamp">{a.description || "No description"}</p>
-            <div className="chips">
-              {a.roles.slice(0, 5).map((r) => <Badge key={r.id}>{r.name}</Badge>)}
-              {a.roles.length > 5 && <Badge>+{a.roles.length - 5}</Badge>}
-              {a.roles.length === 0 && <span className="muted small">No roles yet</span>}
-            </div>
             <div className="system-card-foot">
-              <span><Icon name="users" size={14} /> {a.member_count} user{a.member_count === 1 ? "" : "s"}</span>
-              <span><Icon name="shield" size={14} /> {a.permissions.length} permission{a.permissions.length === 1 ? "" : "s"}</span>
-              <span><Icon name={a.is_confidential ? "key" : "lock"} size={14} /> {a.is_confidential ? "Client secret" : "Public · PKCE"}</span>
+              <span><Icon name="users" size={14} /> {plural(a.member_count, "user")}</span>
+              <span><Icon name="key" size={14} /> {plural(a.roles.length, "role")}</span>
+              <span><Icon name="shield" size={14} /> {plural(a.permissions.length, "permission")}</span>
             </div>
           </Link>
         ))}

@@ -2,8 +2,10 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { errorMessage } from "../api";
 import { useAuth } from "../auth";
+import AuthShell from "../components/AuthShell";
+import { SplashScreen } from "../components/RouteLoader";
 import Icon from "../components/Icon";
-import { Alert, PasswordInput } from "../components/ui";
+import { Alert, PasswordInput, PasswordStrength } from "../components/ui";
 import { safeNext } from "./LoginPage";
 
 /**
@@ -31,10 +33,10 @@ export default function ChangePasswordPage() {
     if (done && toSystem && next) window.location.replace(next);
   }, [done, toSystem, next]);
 
-  if (loading) return <div className="center muted">Loading…</div>;
+  if (loading) return <SplashScreen label="Checking your session" />;
   if (!user) return <Navigate to={`/login${next ? `?next=${encodeURIComponent(next)}` : ""}`} replace />;
   // Nothing to change (or just changed): carry on to where they were going.
-  if (done) return toSystem ? <div className="center muted">Continuing…</div> : <Navigate to={next || "/"} replace />;
+  if (done) return toSystem ? <SplashScreen label="Continuing to your application" /> : <Navigate to={next || "/"} replace />;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -55,51 +57,31 @@ export default function ChangePasswordPage() {
   }
 
   return (
-    <div className="auth-page">
-      <aside className="auth-hero">
-        <div className="brand light">
-          <span className="brand-logo"><Icon name="shield" size={16} /></span>
-          Access Portal
-        </div>
-        <div>
-          <h2>Make it yours.</h2>
-          <ul className="hero-points">
-            <li><Icon name="check" /> Your administrator set a temporary password</li>
-            <li><Icon name="check" /> Choose your own once, here</li>
-            <li><Icon name="check" /> It then works for every company system</li>
-          </ul>
-        </div>
-        <div className="hero-foot">Need help? Contact your IT administrator.</div>
-      </aside>
-
-      <main className="auth-main">
-        <form className="auth-form" onSubmit={handleSubmit}>
-          <h1>Choose your password</h1>
-          <p className="muted">
-            Hi {user.full_name || user.username}. You signed in with a temporary password. Choose your own to continue.
-          </p>
-          <Alert>{error}</Alert>
-          <label>
-            Temporary password
-            <PasswordInput value={current} onChange={setCurrent} autoComplete="current-password" autoFocus required />
-          </label>
-          <label>
-            New password
-            <PasswordInput value={password} onChange={setPassword} autoComplete="new-password" minLength={8} maxLength={72} required />
-            <span className="hint">At least 8 characters, different from the temporary one.</span>
-          </label>
-          <label>
-            Confirm new password
-            <PasswordInput value={confirm} onChange={setConfirm} autoComplete="new-password" required />
-          </label>
-          <button className="btn primary block large" disabled={busy}>
-            {busy ? <><span className="spinner light" /> Saving…</> : "Save and continue"}
-          </button>
-          <button type="button" className="btn ghost block" onClick={signOut} style={{ marginTop: 8 }}>
-            Sign out
-          </button>
-        </form>
-      </main>
-    </div>
+    <AuthShell title="Make it yours" subtitle="Your administrator set a temporary password. Choose your own once, and it works for every system.">
+      <form className={`auth-card${error ? " shake" : ""}`} key={error || "card"} onSubmit={handleSubmit}>
+        <h2>Choose your password</h2>
+        <p>Hi {user.full_name || user.username}. You signed in with a temporary password. Choose your own to continue.</p>
+        <Alert>{error}</Alert>
+        <label>
+          Temporary password
+          <PasswordInput value={current} onChange={setCurrent} autoComplete="current-password" autoFocus required />
+        </label>
+        <label>
+          New password
+          <PasswordInput value={password} onChange={setPassword} autoComplete="new-password" minLength={8} maxLength={72} required />
+        </label>
+        <label>
+          Confirm new password
+          <PasswordInput value={confirm} onChange={setConfirm} autoComplete="new-password" required />
+        </label>
+        <PasswordStrength value={password} confirm={confirm} current={current} />
+        <button className="btn primary block large" disabled={busy}>
+          {busy ? <><span className="spinner light" /> Saving…</> : <>Save and continue <Icon name="arrowRight" /></>}
+        </button>
+        <button type="button" className="btn ghost block" onClick={signOut} style={{ marginTop: 8 }}>
+          <Icon name="logout" /> Sign out
+        </button>
+      </form>
+    </AuthShell>
   );
 }

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, EMAIL_DOMAIN, errorMessage, generatePassword, type Application, type UserDetail } from "../../api";
+import { api, EMAIL_DOMAIN, errorMessage, generatePassword, parseDate, type Application, type UserDetail } from "../../api";
 import { useAuth } from "../../auth";
 import { useFeedback } from "../../components/feedback";
 import Icon from "../../components/Icon";
-import { Alert, Avatar, Badge, PageHeader, PasswordInput, Spinner, StatusBadge, TimeAgo } from "../../components/ui";
+import { Alert, Avatar, Badge, HeroCard, PasswordInput, Spinner, StatusBadge, TimeAgo } from "../../components/ui";
 
 export default function UserDetailPage() {
   const { id } = useParams();
@@ -126,29 +126,34 @@ export default function UserDetailPage() {
   }
 
   if (error) return <Alert>{error}</Alert>;
-  if (!user) return <Spinner />;
+  if (!user) return <div className="card"><Spinner /></div>;
   const isSelf = me?.id === user.id;
   const name = user.full_name || user.username;
   const systemsWithAccess = apps.filter((a) => a.roles.some((r) => selected.has(r.id))).length;
 
   return (
     <div className={dirty ? "has-save-bar" : ""}>
-      <PageHeader
-        back={<Link to="/admin/users"><Icon name="arrowLeft" size={14} /> Users</Link>}
-        title={
-          <span className="title-with-avatar">
-            <Avatar name={name} size={44} />
-            <span>
-              {name}
-              <span className="title-badges">
-                <StatusBadge active={user.is_active} />
-                {user.is_admin && <Badge tone="blue">Admin</Badge>}
-                {isSelf && <Badge>You</Badge>}
-              </span>
-            </span>
-          </span>
-        }
-        subtitle={<>{user.full_name && <>{user.username} · </>}{user.email} · last sign-in <TimeAgo value={user.last_login_at} /></>}
+      <div className="back"><Link to="/admin/users"><Icon name="arrowLeft" size={14} /> Users</Link></div>
+      <HeroCard
+        avatar={<Avatar name={name} size={84} />}
+        title={name}
+        badges={<>
+          <StatusBadge active={user.is_active} />
+          {user.must_change_password && <Badge tone="amber" dot>Must set password</Badge>}
+          {user.is_admin && <Badge tone="blue">Admin</Badge>}
+          {isSelf && <Badge>You</Badge>}
+        </>}
+        meta={<>
+          <span><Icon name="user" size={14} /> {user.username}</span>
+          <span><Icon name="mail" size={14} /> {user.email}</span>
+          <span><Icon name="clock" size={14} /> Last sign-in <TimeAgo value={user.last_login_at} /></span>
+        </>}
+        stats={[
+          { label: "Applications", value: <>{systemsWithAccess}<small> / {apps.length}</small></> },
+          { label: "Roles", value: user.role_ids.length },
+          { label: "Created", value: parseDate(user.created_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) },
+          { label: "Status", value: user.is_active ? "Active" : "Disabled" },
+        ]}
       />
 
       <div className="detail-grid">

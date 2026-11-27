@@ -2,7 +2,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, errorMessage, generatePassword, type AccessRequest } from "../../api";
 import { useFeedback } from "../../components/feedback";
-import { Alert, Badge, EmptyState, Modal, PageHeader, PasswordInput, Spinner, TimeAgo } from "../../components/ui";
+import Icon from "../../components/Icon";
+import { Alert, Avatar, Badge, EmptyState, Modal, PageHeader, PasswordInput, Spinner, TimeAgo } from "../../components/ui";
+import { Stat } from "../../components/Stat";
 
 /** Tells the sidebar to refresh its open-requests count. */
 export const REQUESTS_CHANGED = "access-requests-changed";
@@ -99,14 +101,22 @@ export default function AccessRequestsPage() {
   }
 
   const shown = requests?.filter(FILTERS[filter].match) ?? [];
+  const count = (status: AccessRequest["status"]) => requests?.filter((r) => r.status === status).length ?? 0;
 
   return (
     <>
       <PageHeader
-        title="Access requests"
+        title="Access Requests"
         subtitle="People asking for access from the sign-in page. Approve to create their account (if needed) and give a role."
       />
       <Alert>{error}</Alert>
+
+      <div className="stats stagger">
+        <Stat icon="clock" label="Waiting for review" value={count("open")} sub="open requests" tone="amber" />
+        <Stat icon="check" label="Approved" value={count("approved")} sub="access granted" tone="green" />
+        <Stat icon="ban" label="Declined" value={count("declined")} sub="closed without access" tone="red" />
+        <Stat icon="fileText" label="All requests" value={requests?.length ?? 0} sub="since the portal started" />
+      </div>
 
       <div className="card flush">
         <div className="toolbar">
@@ -128,13 +138,26 @@ export default function AccessRequestsPage() {
           <div className="table-wrap">
             <table className="table stack-sm">
               <thead>
-                <tr><th>Email</th><th>System</th><th>Account</th><th className="hide-md">Requested</th><th>Status</th><th /></tr>
+                <tr><th>Requested by</th><th>Application</th><th>Account</th><th className="hide-md">Requested</th><th>Status</th><th /></tr>
               </thead>
               <tbody>
                 {shown.map((r) => (
-                  <tr key={r.id}>
-                    <td><strong>{r.email}</strong></td>
-                    <td>{r.application_name}</td>
+                  <tr key={r.id} className={r.status === "open" ? "row-open" : ""}>
+                    <td>
+                      <div className="person">
+                        <Avatar name={r.email.split("@")[0]} size={34} />
+                        <div>
+                          <div className="person-name">{r.email.split("@")[0]}</div>
+                          <div className="muted small req-email">{r.email}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <div className="row" style={{ flexWrap: "nowrap" }}>
+                        <Avatar name={r.application_name} size={28} square />
+                        <strong>{r.application_name}</strong>
+                      </div>
+                    </td>
                     <td>
                       {r.user_id ? (
                         <>
@@ -148,15 +171,15 @@ export default function AccessRequestsPage() {
                     </td>
                     <td className="muted nowrap hide-md"><TimeAgo value={r.created_at} /></td>
                     <td>
-                      <Badge tone={STATUS_TONE[r.status]}>{r.status[0].toUpperCase() + r.status.slice(1)}</Badge>
+                      <Badge tone={STATUS_TONE[r.status]} dot>{r.status[0].toUpperCase() + r.status.slice(1)}</Badge>
                       {r.handled_by && <div className="muted small">by {r.handled_by}</div>}
                       {r.reason && <div className="muted small" title={r.reason}>Reason: {r.reason}</div>}
                     </td>
                     <td className="nowrap">
                       {r.status === "open" && (
                         <div className="row">
-                          <button className="btn primary small" onClick={() => openApprove(r)}>Approve</button>
-                          <button className="btn small" onClick={() => { setReason(""); setDeclining(r); }}>Decline</button>
+                          <button className="btn primary small" onClick={() => openApprove(r)}><Icon name="check" size={14} /> Approve</button>
+                          <button className="btn small" onClick={() => { setReason(""); setDeclining(r); }}><Icon name="x" size={14} /> Decline</button>
                         </div>
                       )}
                     </td>
