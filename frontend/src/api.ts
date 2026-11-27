@@ -4,15 +4,27 @@ export class ApiError extends Error {
   }
 }
 
+/** Shown when the backend can't be reached (not started, or stopped), instead of a bare "Internal Server Error". */
+const SERVER_DOWN = "The portal server isn't responding. Start it with start-portal.bat (or ask IT), then try again.";
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(path, {
-    method,
-    credentials: "same-origin",
-    headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method,
+      credentials: "same-origin",
+      headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new ApiError(0, SERVER_DOWN);
+  }
   if (res.status === 204) return undefined as T;
-  const data = await res.json().catch(() => null);
+  const text = await res.text().catch(() => "");
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
+  // Backend unreachable: the dev server's proxy answers 500 with an empty body; a gateway answers 502-504.
+  if ((res.status === 500 && !text.trim()) || (res.status >= 502 && res.status <= 504)) throw new ApiError(res.status, SERVER_DOWN);
   if (!res.ok) {
     let message = data?.detail ?? res.statusText;
     if (Array.isArray(message)) {
@@ -127,6 +139,7 @@ export interface Application {
   is_active: boolean;
   is_confidential: boolean;
   allow_access_requests: boolean; // listed on the public Request access page
+  sign_in_tile: number | null; // its place among the sign-in page's tiles; null = not shown there
   created_at: string;
   roles: Role[];
   permissions: Permission[];
@@ -163,6 +176,12 @@ export interface AuditEntry {
   target: string;
   detail: string;
   ip: string;
+}
+
+/** An application an admin chose to show on the sign-in page (Applications > Sign-in page). */
+export interface SignInTile {
+  id: number;
+  name: string;
 }
 
 export interface RequestableSystem {

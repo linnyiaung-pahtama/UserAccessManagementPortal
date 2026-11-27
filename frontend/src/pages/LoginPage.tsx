@@ -1,15 +1,36 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { errorMessage } from "../api";
 import { useAuth } from "../auth";
+import AuthShell from "../components/AuthShell";
 import Icon from "../components/Icon";
 import { Alert, PasswordInput } from "../components/ui";
+import { burst } from "../fx";
+import { usePublicAppNames } from "../publicApps";
+
+const LAST_WORD = "every authorized app";
+
+/** Cycles through the real application names, ending on "every authorized app". */
+function RotatingWord() {
+  const names = usePublicAppNames();
+  const words = [...(names ?? []), LAST_WORD];
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (words.length < 2) return;
+    const t = setInterval(() => setI((n) => n + 1), 2200);
+    return () => clearInterval(t);
+  }, [words.length]);
+  const word = words[i % words.length];
+  return <span className="rotator"><span key={word}>{word}</span></span>;
+}
 
 /** Only same-origin relative paths are accepted, to prevent open redirects. */
 export function safeNext(next: string | null): string | null {
   if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return null;
   return next;
 }
+
+const STEPS = ["Sign in", "Verify identity", "Open authorized app"];
 
 export default function LoginPage() {
   const { user, loading, login } = useAuth();
@@ -22,6 +43,8 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState(0); // 0 sign in, 1 verifying, 2 opening
+  const submitRef = useRef<HTMLButtonElement>(null);
 
   function proceed() {
     // OIDC requests continue on the backend, so they need a full page load.
@@ -30,64 +53,84 @@ export default function LoginPage() {
   }
 
   useEffect(() => {
-    if (!loading && user) proceed();
+    if (loading || !user) return;
+    setStep(2);
+    if (busy && submitRef.current) {
+      const r = submitRef.current.getBoundingClientRect();
+      burst(r.left + r.width / 2, r.top + r.height / 2);
+    }
+    // A short beat so the success burst and the "Open authorized app" step are visible before moving on.
+    const t = setTimeout(proceed, busy ? 750 : 0);
+    return () => clearTimeout(t);
   }, [loading, user]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError("");
     setBusy(true);
+    setStep(1);
     try {
       await login(username, password);
     } catch (err) {
       setError(errorMessage(err));
       setBusy(false);
+      setStep(0);
     }
   }
 
   return (
-    <div className="auth-page">
-      <aside className="auth-hero">
-        <div className="brand light">
-          <span className="brand-logo"><Icon name="shield" size={16} /></span>
-          Access Portal
+    <AuthShell
+      title="Company Access Portal"
+      subtitle={<>Sign in once, then open <RotatingWord /></>}
+      after={
+        <div className="flow-steps" aria-hidden="true">
+          {STEPS.map((label, i) => (
+            <Fragment key={label}>
+              {i > 0 && <Icon name="arrowRight" className={`flow-arrow${step >= i ? " lit" : ""}`} />}
+              <span className={`flow-step${step === i ? " on" : step > i ? " done" : ""}`}>
+                <span className="num">{step > i ? <Icon name="check" size={12} /> : i + 1}</span>
+                {label}
+              </span>
+            </Fragment>
+          ))}
         </div>
-        <div>
-          <h2>One account for every company system.</h2>
-          <ul className="hero-points">
-            <li><Icon name="check" /> Sign in once, open all your systems</li>
-            <li><Icon name="check" /> Access managed centrally by IT</li>
-            <li><Icon name="check" /> Every sign-in and change is audited</li>
-          </ul>
-        </div>
-        <div className="hero-foot">Need help? Contact your IT administrator.</div>
-      </aside>
+      }
+    >
+      <form className={`auth-card${error ? " shake" : ""}`} key={error ? `e-${error}` : "card"} onSubmit={handleSubmit}>
+        <h2>Sign in</h2>
+        <p>
+          {fromSystem
+            ? "Sign in once to continue to the system you requested."
+            : "Use your company account to continue."}
+        </p>
+        <Alert>{error}</Alert>
+        <label>
+          Username, email or Employee No.
+          <div className="field-icon">
+            <Icon name="user" size={16} />
+            <input value={username} onChange={(e) => setUsername(e.target.value)} autoFocus autoComplete="username" required placeholder="name@pahtama.com or 00070001" />
+          </div>
+        </label>
+        <label>
+          Password
+          <PasswordInput value={password} onChange={setPassword} autoComplete="current-password" required />
+        </label>
+        <button className="btn primary block large" disabled={busy} ref={submitRef}>
+          {busy ? <><span className="spinner light" /> Verifying…</> : <>Continue <Icon name="arrowRight" /></>}
+        </button>
 
-      <main className="auth-main">
-        <form className="auth-form" onSubmit={handleSubmit}>
-          <h1>Sign in</h1>
-          <p className="muted">
-            {fromSystem
-              ? "Sign in to continue to the system you requested. You'll only need to do this once."
-              : "Use your company account."}
-          </p>
-          <Alert>{error}</Alert>
-          <label>
-            Username, email or Employee No.
-            <input value={username} onChange={(e) => setUsername(e.target.value)} autoFocus autoComplete="username" required />
-          </label>
-          <label>
-            Password
-            <PasswordInput value={password} onChange={setPassword} autoComplete="current-password" required />
-          </label>
-          <button className="btn primary block large" disabled={busy}>
-            {busy ? <><span className="spinner light" /> Signing in…</> : "Sign in"}
-          </button>
-          <p className="auth-alt">
-            Don't have access? <Link to={next ? `/request-access?next=${encodeURIComponent(next)}` : "/request-access"}>Request access</Link>
-          </p>
-        </form>
-      </main>
-    </div>
+        <p className="auth-request">
+          No access yet?{" "}
+          <Link to={next ? `/request-access?next=${encodeURIComponent(next)}` : "/request-access"}>
+            <Icon name="plusSquare" size={14} /> Request access to an application
+          </Link>
+        </p>
+
+        <div className="auth-foot">
+          <span><Icon name="lock" size={13} /> Single sign-on (OpenID Connect)</span>
+          <span title="Contact your IT administrator">Need help? Contact IT</span>
+        </div>
+      </form>
+    </AuthShell>
   );
 }

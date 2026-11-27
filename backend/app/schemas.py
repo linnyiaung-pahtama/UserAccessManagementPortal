@@ -254,6 +254,7 @@ class ApplicationOut(ORM):
     is_active: bool
     is_confidential: bool
     allow_access_requests: bool = False  # listed on the public Request access page
+    sign_in_tile: int | None = None  # place among the sign-in page's tiles; None = not shown there
 
     @field_validator("web_origins", mode="before")
     @classmethod
@@ -459,3 +460,20 @@ class StaffUploadOut(ORM):
     left: int
     problems: int
     total: int
+
+
+# ---------------------------------------------------------------- sign-in page tiles
+
+# Most application tiles around the sign-in card. Admins choose how many (0 up to this) by how many systems they give
+# a place; the frontend's src/signInTiles.ts has the same limit and lays them out.
+SIGN_IN_TILES_MAX = 12
+
+
+class SignInTile(BaseModel):
+    """An application an admin chose to show on the public sign-in page."""
+    id: int
+    name: str
+
+
+class SignInTilesUpdate(BaseModel):
+    application_ids: list[int] = []  # in display order; at most SIGN_IN_TILES_MAX (checked by the router)

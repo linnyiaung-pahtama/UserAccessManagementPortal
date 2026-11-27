@@ -58,6 +58,7 @@ def create_schema() -> None:
                                        "mssql": "NVARCHAR(500) NULL"}),
         ("access_requests", "employee_no", {"sqlite": "VARCHAR(8)", "postgresql": "VARCHAR(8)",
                                             "mssql": "NVARCHAR(8) NULL"}),
+        ("applications", "sign_in_tile", {"sqlite": "INTEGER", "postgresql": "INTEGER", "mssql": "INT NULL"}),
     ]
     dialect = engine.dialect.name
     for table, column, definitions in added:

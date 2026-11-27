@@ -1,55 +1,74 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, errorMessage, type AuditEntry, type Overview } from "../../api";
-import Icon, { type IconName } from "../../components/Icon";
-import { Alert, Avatar, Badge, EmptyState, PageHeader, Spinner, TimeAgo } from "../../components/ui";
+import Icon from "../../components/Icon";
+import { Stat } from "../../components/Stat";
+import { Alert, Badge, EmptyState, PageHeader, Spinner, SystemIcon, TimeAgo } from "../../components/ui";
 import { actionTone, describe } from "./AuditPage";
 
-function Stat({ icon, label, value, sub, tone, to }: { icon: IconName; label: string; value: number; sub?: string; tone?: "red"; to?: string }) {
-  const body = (
-    <>
-      <div className={`stat-icon${tone ? ` ${tone}` : ""}`}><Icon name={icon} size={18} /></div>
-      <div>
-        <div className="stat-value">{value}</div>
-        <div className="stat-label">{label}</div>
-        {sub && <div className="muted small">{sub}</div>}
-      </div>
-    </>
+export { Stat } from "../../components/Stat";
+
+export function IntegrationStrip() {
+  return (
+    <div className="integration">
+      <span className="tag">Integration model</span>
+      <span className="node">Organization Identity</span>
+      <span className="arrow" />
+      <span className="node hl">Access Portal / SSO</span>
+      <span className="arrow" />
+      <span className="node">Connected Applications</span>
+      <span className="meta">Per-app roles and permissions · Token-based authorization · Audit trail · OIDC (authorization code + PKCE)</span>
+    </div>
   );
-  return to ? <Link to={to} className="card stat clickable">{body}</Link> : <div className="card stat">{body}</div>;
 }
 
 export default function OverviewPage() {
   const [data, setData] = useState<Overview | null>(null);
   const [recent, setRecent] = useState<AuditEntry[]>([]);
+  const [pending, setPending] = useState(0);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    Promise.all([api.get<Overview>("/api/admin/overview"), api.get<AuditEntry[]>("/api/admin/audit?limit=8")])
-      .then(([o, a]) => {
+    Promise.all([
+      api.get<Overview>("/api/admin/overview"),
+      api.get<AuditEntry[]>("/api/admin/audit?limit=8"),
+      api.get<{ open: number }>("/api/admin/access-requests/count"),
+    ])
+      .then(([o, a, c]) => {
         setData(o);
         setRecent(a);
+        setPending(c.open);
       })
       .catch((e) => setError(errorMessage(e)));
   }, []);
 
   if (error) return <Alert>{error}</Alert>;
-  if (!data) return <Spinner />;
+  if (!data) return <div className="card"><Spinner /></div>;
+
+  const maxMembers = Math.max(1, ...data.systems.map((s) => s.member_count));
+  const problems = data.failed_sign_ins_24h + data.denied_24h;
 
   return (
     <>
-      <PageHeader title="Overview" subtitle="Accounts, systems and sign-in activity across the company." />
+      <PageHeader
+        title="Access Overview"
+        subtitle="Accounts, connected applications and sign-in activity across the company."
+        actions={<>
+          <Link to="/admin/audit" className="btn"><Icon name="clock" /> Audit logs</Link>
+          <Link to="/admin/users" className="btn primary"><Icon name="users" /> Manage users</Link>
+        </>}
+      />
 
-      <div className="stats">
-        <Stat icon="users" label="Active users" value={data.users_active} sub={`${data.users_total} total · ${data.admins} admin${data.admins === 1 ? "" : "s"}`} to="/admin/users" />
-        <Stat icon="layers" label="Systems" value={data.systems_total} sub="connected via SSO" to="/admin/applications" />
-        <Stat icon="key" label="SSO sign-ins" value={data.sso_grants_24h} sub={`last 24h · ${data.sign_ins_24h} portal logins`} to="/admin/audit" />
+      <div className="stats stagger">
+        <Stat icon="user" label="Active users" value={data.users_active} sub={`${data.users_total} total · ${data.admins} admin${data.admins === 1 ? "" : "s"}`} to="/admin/users" />
+        <Stat icon="layers" label="Connected apps" value={data.systems_total} sub="signing in via SSO" tone="green" to="/admin/applications" />
+        <Stat icon="clock" label="Pending requests" value={pending} sub="waiting for a decision" tone="amber" to="/admin/access-requests" />
         <Stat
-          icon="alert"
+          icon="ban"
           label="Failed or denied"
-          value={data.failed_sign_ins_24h + data.denied_24h}
+          value={problems}
           sub={`last 24h · ${data.failed_sign_ins_24h} bad password, ${data.denied_24h} no access`}
-          tone={data.failed_sign_ins_24h + data.denied_24h > 0 ? "red" : undefined}
+          tone={problems > 0 ? "red" : "green"}
           to="/admin/audit"
         />
         {data.leavers > 0 && (
@@ -67,22 +86,25 @@ export default function OverviewPage() {
       <div className="two-col">
         <div className="card">
           <div className="card-header">
-            <h2>Systems</h2>
-            <Link to="/admin/applications" className="small">View all</Link>
+            <div>
+              <h2>Connected applications</h2>
+              <p className="muted small">Users holding at least one role</p>
+            </div>
+            <Link to="/admin/applications" className="small">View all <Icon name="chevronRight" size={13} /></Link>
           </div>
           {data.systems.length === 0 ? (
-            <EmptyState icon="layers" title="No systems yet"><Link to="/admin/applications">Register your first system</Link></EmptyState>
+            <EmptyState icon="layers" title="No applications yet"><Link to="/admin/applications">Register your first application</Link></EmptyState>
           ) : (
             <ul className="list">
               {data.systems.map((s) => (
                 <li key={s.id}>
                   <Link to={`/admin/applications/${s.id}`} className="list-row">
-                    <Avatar name={s.name} size={34} square />
+                    <SystemIcon name={s.name} size={18} />
                     <div className="grow">
                       <div className="list-title">{s.name} {!s.is_active && <Badge tone="red">Disabled</Badge>}</div>
-                      <div className="muted small">{s.role_count} role{s.role_count === 1 ? "" : "s"}</div>
+                      <div className="bar"><span style={{ width: `${(s.member_count / maxMembers) * 100}%` }} /></div>
                     </div>
-                    <div className="list-metric"><strong>{s.member_count}</strong> <span className="muted small">users</span></div>
+                    <div className="list-metric"><strong>{s.member_count}</strong> <span className="muted small">users · {s.role_count} roles</span></div>
                     <Icon name="chevronRight" className="muted" />
                   </Link>
                 </li>
@@ -93,8 +115,11 @@ export default function OverviewPage() {
 
         <div className="card">
           <div className="card-header">
-            <h2>Recent activity</h2>
-            <Link to="/admin/audit" className="small">Audit log</Link>
+            <div>
+              <h2>Recent access activity</h2>
+              <p className="muted small">{data.sso_grants_24h} SSO sign-ins and {data.sign_ins_24h} portal logins in the last 24h</p>
+            </div>
+            <Link to="/admin/audit" className="small">Audit log <Icon name="chevronRight" size={13} /></Link>
           </div>
           {recent.length === 0 ? (
             <EmptyState icon="activity" title="No activity yet" />
@@ -119,6 +144,8 @@ export default function OverviewPage() {
           )}
         </div>
       </div>
+
+      <IntegrationStrip />
     </>
   );
 }

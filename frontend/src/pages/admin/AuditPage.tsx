@@ -1,7 +1,32 @@
 import { useEffect, useState } from "react";
-import { api, errorMessage, type AuditEntry } from "../../api";
-import Icon from "../../components/Icon";
+import { api, errorMessage, formatDate, parseDate, type AuditEntry } from "../../api";
+import Icon, { type IconName } from "../../components/Icon";
 import { Alert, Avatar, EmptyState, PageHeader, Spinner, TimeAgo } from "../../components/ui";
+import { Stat } from "../../components/Stat";
+
+function dayLabel(d: Date): string {
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return "Today";
+  if (d.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+}
+
+function actionIcon(action: string): IconName {
+  if (action === "login") return "key";
+  if (action === "logout") return "logout";
+  if (action.endsWith("failed")) return "alert";
+  if (action.endsWith("denied")) return "ban";
+  if (action.startsWith("sso.")) return "external";
+  if (action.endsWith("delete")) return "trash";
+  if (action === "user.roles" || action.startsWith("role.") || action.startsWith("permission.")) return "shieldCheck";
+  if (action.startsWith("user.")) return "user";
+  if (action === "app.sign_in_tiles") return "monitor";
+  if (action.startsWith("app.")) return "layers";
+  if (action.startsWith("access.")) return "fileText";
+  return "activity";
+}
 
 const LABELS: Record<string, string> = {
   login: "signed in to the portal",
@@ -18,6 +43,7 @@ const LABELS: Record<string, string> = {
   "app.update": "updated system",
   "app.delete": "deleted system",
   "app.rotate_secret": "rotated the client secret of",
+  "app.sign_in_tiles": "changed the application tiles on the",
   "role.create": "added role",
   "role.update": "updated role",
   "role.delete": "deleted role",
@@ -69,11 +95,26 @@ export default function AuditPage() {
   }, [q]);
 
   const shown = entries?.filter((e) => FILTERS[filter].match(e.action)) ?? [];
+  const n = (id: FilterId) => entries?.filter((e) => FILTERS[id].match(e.action)).length ?? 0;
+
+  // Group by day, newest first ("Today", "Yesterday", then dates).
+  const groups: { label: string; items: AuditEntry[] }[] = [];
+  for (const e of shown) {
+    const label = dayLabel(parseDate(e.created_at));
+    if (groups[groups.length - 1]?.label !== label) groups.push({ label, items: [] });
+    groups[groups.length - 1].items.push(e);
+  }
 
   return (
     <>
-      <PageHeader title="Audit log" subtitle="Sign-ins, SSO grants and every change to users, systems and roles." />
+      <PageHeader title="Sign-in & Audit Logs" subtitle="Sign-ins, SSO grants and every change to users, applications and roles." />
       <Alert>{error}</Alert>
+      <div className="stats stagger">
+        <Stat icon="activity" label="Events recorded" value={entries?.length ?? 0} sub="latest 500 shown" />
+        <Stat icon="key" label="Sign-ins" value={n("signin")} sub="portal and SSO" tone="green" />
+        <Stat icon="shieldCheck" label="Access changes" value={n("access")} sub="roles and permissions" tone="amber" />
+        <Stat icon="alert" label="Problems" value={n("problems")} sub="failed or denied" tone={n("problems") ? "red" : "green"} />
+      </div>
       <div className="card flush">
         <div className="toolbar">
           <div className="segmented">
@@ -92,36 +133,34 @@ export default function AuditPage() {
 
         {!entries && !error && <Spinner />}
         {entries && shown.length === 0 && <EmptyState icon="activity" title="No matching events" />}
-        {shown.length > 0 && (
-          <div className="table-wrap">
-            <table className="table stack-sm">
-              <thead>
-                <tr><th>When</th><th>Event</th><th>Detail</th><th className="hide-sm">IP</th></tr>
-              </thead>
-              <tbody>
-                {shown.map((e) => {
-                  const { verb, target } = describe(e);
-                  return (
-                    <tr key={e.id}>
-                      <td className="nowrap muted"><TimeAgo value={e.created_at} /></td>
-                      <td>
-                        <div className="event">
-                          <span className={`dot ${actionTone(e.action)}`} />
-                          {e.actor_username ? <Avatar name={e.actor_username} size={22} /> : null}
-                          <span>
-                            <strong>{e.actor_username || "Someone"}</strong> <span className="muted">{verb}</span> {target && <strong>{target}</strong>}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="muted">{e.detail}</td>
-                      <td className="muted small hide-sm">{e.ip}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {groups.map((g) => (
+          <section key={g.label} className="feed-day">
+            <div className="day-label"><span>{g.label}</span><span className="count">{g.items.length}</span></div>
+            <ul className="feed">
+              {g.items.map((e) => {
+                const { verb, target } = describe(e);
+                return (
+                  <li key={e.id} className={`feed-item tone-${actionTone(e.action)}`}>
+                    <span className="feed-icon"><Icon name={actionIcon(e.action)} size={16} /></span>
+                    <div className="grow">
+                      <div className="feed-text">
+                        {e.actor_username ? <Avatar name={e.actor_username} size={20} /> : null}
+                        <strong>{e.actor_username || "Someone"}</strong> <span className="muted">{verb}</span> {target && <strong>{target}</strong>}
+                      </div>
+                      {(e.detail || e.ip) && (
+                        <div className="muted small">{e.detail}{e.detail && e.ip ? " · " : ""}{e.ip && <span className="mono">{e.ip}</span>}</div>
+                      )}
+                    </div>
+                    <time className="feed-time" title={formatDate(e.created_at)}>
+                      {parseDate(e.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                      <span><TimeAgo value={e.created_at} /></span>
+                    </time>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
       </div>
     </>
   );

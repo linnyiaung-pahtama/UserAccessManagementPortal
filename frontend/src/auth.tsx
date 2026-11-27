@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { api, ApiError, type User } from "./api";
+import { SplashScreen } from "./components/RouteLoader";
 
 interface AuthState {
   user: User | null;
@@ -56,7 +57,7 @@ export function useAuth(): AuthState {
 export function RequireAuth({ children, admin = false }: { children: ReactNode; admin?: boolean }) {
   const { user, loading } = useAuth();
   const location = useLocation();
-  if (loading) return <div className="center muted">Loading…</div>;
+  if (loading) return <SplashScreen label="Checking your session" />;
   if (!user) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />;
   // Signed in with a temporary (admin-set) password: nothing else until they choose their own.
   if (user.must_change_password) {
