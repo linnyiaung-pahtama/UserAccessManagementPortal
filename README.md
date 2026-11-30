@@ -130,6 +130,7 @@ It adds new employees and updates the details of existing ones. It never removes
 - The key is **Employee No. (new)**: exactly 8 digits, kept as text with leading zeros (`00070001`).
 - `#N/A` or a blank Email means no email. Emails are stored in lower case, must end with the allowed domain (`@pahtama.com`) and must be unique.
 - An account without an email is allowed only when it is linked to an employee. An account for someone not on the list needs an email and a reason (`not_staff_reason`).
+- An existing account gets (or changes) its employee through the **Employee No.** field on its user page: the number must be on the staff list and not already used by another account; saving it clears the reason. Leaving it empty removes the link, except on an account without an email.
 - Creating a user needs exactly one of an employee (picked from the table) or a reason for not being on the list (`not_staff_reason`). An account's employee is shown read-only on its page.
 - Users can sign in with their Employee No. instead of a username; the error stays "Invalid username or password". Tokens carry `employee_no` and `email` only when the account has them.
 - **Request access** takes an Employee No. or an email. The email on the staff list is always the one used, and a person not on the list gets "We couldn't find you on the staff list. Ask your manager or IT." (5 requests an hour per address still applies). Approving links an existing account to the employee, or creates one (username and temporary password) from the staff list's details.

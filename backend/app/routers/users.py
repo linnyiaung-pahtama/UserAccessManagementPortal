@@ -177,6 +177,21 @@ def update_user(user_id: int, body: UserUpdate, request: Request, db: DbSession 
 
     kill_sessions = False
     old_username = user.username
+    old_employee_no = user.employee_no
+    if "employee_no" in data and (data["employee_no"] or None) != user.employee_no:
+        new_no = data["employee_no"] or None
+        if new_no:
+            employee = db.scalar(select(Employee).where(Employee.employee_no == new_no))
+            if not employee or not employee.on_list:
+                raise HTTPException(400, "Not on the staff list")
+            if db.scalar(select(User.id).where(User.employee_no == new_no, User.id != user.id)):
+                raise HTTPException(409, "This employee already has an account")
+            user.not_staff_reason = None  # now on the staff list
+        elif not (data.get("email") or user.email):
+            raise HTTPException(400, "An account without an email must keep its Employee No.")
+        user.employee_no = new_no
+    if user.employee_no != old_employee_no or "username" in data:
+        _check_username_vs_employee(data.get("username", user.username), user.employee_no)
     if "username" in data and data["username"] != user.username:
         # Sign-in uses the new name from now on. (PAF links people by email, Project Hub by user id: unaffected.)
         _ensure_unique(db, username=data["username"], exclude_id=user.id)
@@ -205,6 +220,8 @@ def update_user(user_id: int, body: UserUpdate, request: Request, db: DbSession 
     changed = ", ".join(sorted(data))
     if user.username != old_username:
         changed += f" (username was {old_username})"
+    if user.employee_no != old_employee_no:
+        changed += f" (Employee No. {old_employee_no or 'none'} -> {user.employee_no or 'none'})"
     audit(db, admin, "user.update", target=user.username, detail=changed, request=request)
     db.commit()
     return _detail(user)

@@ -15,7 +15,7 @@ export default function UserDetailPage() {
   const [apps, setApps] = useState<Application[]>([]);
   const [error, setError] = useState("");
 
-  const [profile, setProfile] = useState({ username: "", full_name: "", email: "", is_active: true, is_admin: false, password: "" });
+  const [profile, setProfile] = useState({ username: "", full_name: "", email: "", employee_no: "", is_active: true, is_admin: false, password: "" });
   const [profileError, setProfileError] = useState("");
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [savingRoles, setSavingRoles] = useState(false);
@@ -43,7 +43,7 @@ export default function UserDetailPage() {
 
   function load(u: UserDetail) {
     setUser(u);
-    setProfile({ username: u.username, full_name: u.full_name, email: u.email ?? "", is_active: u.is_active, is_admin: u.is_admin, password: "" });
+    setProfile({ username: u.username, full_name: u.full_name, email: u.email ?? "", employee_no: u.employee_no ?? "", is_active: u.is_active, is_admin: u.is_admin, password: "" });
     setSelected(new Set(u.role_ids));
   }
 
@@ -85,9 +85,16 @@ export default function UserDetailPage() {
       });
       if (!ok) return;
     }
-    const { password, full_name, email, ...rest } = { ...profile, username };
+    const { password, full_name, email, employee_no, ...rest } = { ...profile, username };
+    const newNo = employee_no.trim();
     // An older account may have no name yet; it can still be saved without one.
-    const body = { ...rest, ...(email.trim() ? { email: email.trim() } : {}), ...(full_name.trim() ? { full_name: full_name.trim() } : {}), ...(password ? { password } : {}) };
+    const body = {
+      ...rest,
+      ...(email.trim() ? { email: email.trim() } : {}),
+      ...(full_name.trim() ? { full_name: full_name.trim() } : {}),
+      ...(password ? { password } : {}),
+      ...(newNo !== (user.employee_no ?? "") ? { employee_no: newNo } : {}), // "" removes it
+    };
     try {
       const u = await api.patch<UserDetail>(`/api/admin/users/${id}`, body);
       load(u);
@@ -263,6 +270,20 @@ export default function UserDetailPage() {
               Email
               <input type="email" value={profile.email} onChange={(e) => setProfile({ ...profile, email: e.target.value })} required={!!user.email} />
               <span className="hint">{user.email ? "A new address must end in @" + EMAIL_DOMAIN + "." : "None yet. An address ending in @" + EMAIL_DOMAIN + " can be added."}</span>
+            </label>
+            <label>
+              Employee No.
+              <input
+                value={profile.employee_no}
+                onChange={(e) => setProfile({ ...profile, employee_no: e.target.value })}
+                inputMode="numeric"
+                pattern="\d{8}"
+                maxLength={8}
+                placeholder="e.g. 00070001"
+                title="8 digits, as on the staff list"
+                required={!user.email}
+              />
+              <span className="hint">From the staff list. Lets them sign in with it too. Leave empty if they're not on the list.</span>
             </label>
             <label>
               Reset password

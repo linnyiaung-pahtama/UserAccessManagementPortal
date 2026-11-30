@@ -104,11 +104,13 @@ class UserUpdate(BaseModel):
     username: str | None = Field(default=None, pattern=USERNAME_PATTERN)
     full_name: str | None = Field(default=None, min_length=1, max_length=255)
     email: EmailStr | None = None
+    # 8 digits links the account to that employee on the staff list; "" removes the link.
+    employee_no: str | None = Field(default=None, pattern=r"^(\d{8})?$")
     password: str | None = Field(default=None, min_length=8, max_length=72)
     is_admin: bool | None = None
     is_active: bool | None = None
 
-    _strip_name = field_validator("full_name", mode="before")(_strip)
+    _strip_name = field_validator("full_name", "employee_no", mode="before")(_strip)
 
 
 class AssignRolesRequest(BaseModel):
