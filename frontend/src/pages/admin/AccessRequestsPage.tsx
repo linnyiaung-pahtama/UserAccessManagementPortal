@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { api, errorMessage, generatePassword, type AccessRequest } from "../../api";
+import { api, errorMessage, generatePassword, type AccessRequest, type UserListItem } from "../../api";
+import { suggestUsername } from "../../username";
 import { SignInDetails } from "../../components/EmployeePicker";
 import { useFeedback } from "../../components/feedback";
 import Icon from "../../components/Icon";
@@ -21,10 +22,6 @@ type FilterId = keyof typeof FILTERS;
 const STATUS_TONE = { open: "amber", approved: "green", declined: "neutral" } as const;
 
 /** A username suggestion from the email: the part before @, with only the allowed characters. */
-function usernameFrom(email: string | null, employeeNo: string | null): string {
-  const name = (email ?? "").split("@")[0].replace(/[^A-Za-z0-9._-]/g, "").slice(0, 100);
-  return name.length >= 3 ? name : employeeNo ?? "";
-}
 
 /** Who a request is from: the staff list name and number, else the email. */
 function who(r: AccessRequest): string {
@@ -38,7 +35,7 @@ export default function AccessRequestsPage() {
   const [error, setError] = useState("");
 
   const [approving, setApproving] = useState<AccessRequest | null>(null);
-  const [form, setForm] = useState({ role_id: "", username: "", full_name: "", password: "" });
+  const [form, setForm] = useState({ role_id: "", username: "", password: "" });
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
   // A new account made for someone with no email: its sign-in details are shown once.
@@ -56,14 +53,20 @@ export default function AccessRequestsPage() {
   }, []);
 
   function openApprove(r: AccessRequest) {
-    setForm({
-      role_id: r.roles.length === 1 ? String(r.roles[0].id) : "",
-      username: r.user_id ? "" : usernameFrom(r.email, r.employee_no),
-      full_name: "",
-      password: "",
-    });
+    const suggested = r.user_id ? "" : suggestUsername(r.employee_name ?? "", r.employee_no);
+    setForm({ role_id: r.roles.length === 1 ? String(r.roles[0].id) : "", username: suggested, password: "" });
     setFormError("");
     setApproving(r);
+    if (suggested && !/^\d{8}$/.test(suggested)) {
+      // Add a number if someone already has that name as their username (only while the admin hasn't changed it).
+      api
+        .get<UserListItem[]>(`/api/admin/users?q=${encodeURIComponent(suggested)}`)
+        .then((list) => {
+          const free = suggestUsername(r.employee_name ?? "", r.employee_no, list.map((u) => u.username));
+          setForm((f) => (f.username === suggested ? { ...f, username: free } : f));
+        })
+        .catch(() => {}); // the suggestion stays; saving reports a taken name
+    }
   }
 
   async function handleApprove(e: FormEvent) {

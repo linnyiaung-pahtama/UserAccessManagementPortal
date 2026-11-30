@@ -5,6 +5,7 @@ import {
   type Application, type AuditEntry, type Employee, type UserDetail, type UserListItem,
 } from "../../api";
 import { EmployeePicker, SignInDetails } from "../../components/EmployeePicker";
+import { suggestUsername } from "../../username";
 import { useFeedback } from "../../components/feedback";
 import Icon from "../../components/Icon";
 import { Alert, Avatar, Badge, EmptyState, Modal, PageHeader, PasswordInput, Spinner, StatusBadge, SystemIcon, Tabs, TimeAgo } from "../../components/ui";
@@ -80,12 +81,6 @@ function UserPanel({ user: u, onOpen }: { user: UserListItem; onOpen: () => void
 
 const emptyForm = { username: "", full_name: "", email: "", password: "", is_admin: false };
 
-/** A username suggestion for an employee: the email's part before @ (allowed characters only), else the Employee No. */
-function usernameFor(e: Employee): string {
-  const fromEmail = (e.email ?? "").split("@")[0].replace(/[^A-Za-z0-9._-]/g, "").slice(0, 100);
-  return fromEmail.length >= 3 ? fromEmail : e.employee_no;
-}
-
 const FILTERS = {
   all: { label: "All", match: () => true },
   active: { label: "Active", match: (u: UserListItem) => u.is_active },
@@ -160,7 +155,7 @@ export default function UsersPage() {
 
   function pickEmployee(e: Employee | null) {
     setEmployee(e);
-    if (e) setForm((f) => ({ ...f, full_name: e.name, email: e.email ?? "", username: usernameFor(e) }));
+    if (e) setForm((f) => ({ ...f, full_name: e.name, email: e.email ?? "", username: suggestUsername(e.name, e.employee_no, (users ?? []).map((u) => u.username)) }));
     else setForm((f) => ({ ...f, full_name: "", email: "", username: "" }));
   }
 
