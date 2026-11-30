@@ -35,6 +35,8 @@ class User(Base):
     # must give not_staff_reason.
     employee_no: Mapped[str | None] = mapped_column(Unicode(8), unique=True, index=True, nullable=True)
     not_staff_reason: Mapped[str | None] = mapped_column(Unicode(500), nullable=True)
+    # A linked account's is the staff list's; otherwise optional, chosen from the staff list's departments.
+    department: Mapped[str | None] = mapped_column(Unicode(255), nullable=True)
     # The person's real name, e.g. "Mya Thida". Systems get it as "name" in tokens (the username otherwise).
     # Required for new accounts; older ones may have "" until an admin fills it in.
     full_name: Mapped[str] = mapped_column(Unicode(255), default="")

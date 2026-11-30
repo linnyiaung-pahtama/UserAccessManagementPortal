@@ -15,7 +15,8 @@ export default function UserDetailPage() {
   const [apps, setApps] = useState<Application[]>([]);
   const [error, setError] = useState("");
 
-  const [profile, setProfile] = useState({ username: "", full_name: "", email: "", employee_no: "", is_active: true, is_admin: false, password: "" });
+  const [profile, setProfile] = useState({ username: "", full_name: "", email: "", employee_no: "", department: "", is_active: true, is_admin: false, password: "" });
+  const [departments, setDepartments] = useState<string[]>([]); // the staff list's, to choose from when not linked
   const [profileError, setProfileError] = useState("");
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [savingRoles, setSavingRoles] = useState(false);
@@ -29,6 +30,7 @@ export default function UserDetailPage() {
         setApps(a);
       })
       .catch((e) => setError(errorMessage(e)));
+    api.get<string[]>("/api/admin/employees/departments").then(setDepartments).catch(() => {});
   }, [id]);
 
   const employeeNo = user?.employee_no ?? null;
@@ -43,7 +45,7 @@ export default function UserDetailPage() {
 
   function load(u: UserDetail) {
     setUser(u);
-    setProfile({ username: u.username, full_name: u.full_name, email: u.email ?? "", employee_no: u.employee_no ?? "", is_active: u.is_active, is_admin: u.is_admin, password: "" });
+    setProfile({ username: u.username, full_name: u.full_name, email: u.email ?? "", employee_no: u.employee_no ?? "", department: u.department ?? "", is_active: u.is_active, is_admin: u.is_admin, password: "" });
     setSelected(new Set(u.role_ids));
   }
 
@@ -85,7 +87,7 @@ export default function UserDetailPage() {
       });
       if (!ok) return;
     }
-    const { password, full_name, email, employee_no, ...rest } = { ...profile, username };
+    const { password, full_name, email, employee_no, department, ...rest } = { ...profile, username };
     const newNo = employee_no.trim();
     // A linked account (or one being linked now) takes its name and email from the staff list.
     const fromList = !!(user.employee_no || newNo);
@@ -94,6 +96,7 @@ export default function UserDetailPage() {
       ...rest,
       ...(!fromList && email.trim() ? { email: email.trim() } : {}),
       ...(!fromList && full_name.trim() ? { full_name: full_name.trim() } : {}),
+      ...(!fromList && department !== (user.department ?? "") ? { department } : {}), // "" clears it
       ...(password ? { password } : {}),
       ...(newNo !== (user.employee_no ?? "") ? { employee_no: newNo } : {}), // "" removes it
     };
@@ -168,6 +171,7 @@ export default function UserDetailPage() {
           <span><Icon name="user" size={14} /> {user.username}</span>
           <span><Icon name="mail" size={14} /> {user.email ?? "No email"}</span>
           {user.employee_no && <span><Icon name="briefcase" size={14} /> {user.employee_no}</span>}
+          {user.department && <span><Icon name="layers" size={14} /> {user.department}</span>}
           <span><Icon name="clock" size={14} /> Last sign-in <TimeAgo value={user.last_login_at} /></span>
         </>}
         stats={[
@@ -285,6 +289,22 @@ export default function UserDetailPage() {
                 {user.employee_no
                   ? user.email ? "From the staff list." : "None on the staff list."
                   : user.email ? "A new address must end in @" + EMAIL_DOMAIN + "." : "None yet. An address ending in @" + EMAIL_DOMAIN + " can be added."}
+              </span>
+            </label>
+            <label>
+              Department
+              {user.employee_no ? (
+                <input value={user.department ?? "None"} disabled />
+              ) : (
+                <select value={profile.department} onChange={(e) => setProfile({ ...profile, department: e.target.value })}>
+                  <option value="">No department</option>
+                  {/* An account that left the staff list may keep a department the list no longer has. */}
+                  {profile.department && !departments.includes(profile.department) && <option value={profile.department}>{profile.department}</option>}
+                  {departments.map((d) => <option key={d} value={d}>{d}</option>)}
+                </select>
+              )}
+              <span className="hint">
+                {user.employee_no ? "From the staff list." : "Optional. One of the staff list's departments."}
               </span>
             </label>
             <label>

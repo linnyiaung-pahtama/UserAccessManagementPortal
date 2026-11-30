@@ -1,7 +1,7 @@
 import re
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, true
 from sqlalchemy.orm import Session as DbSession, selectinload
 
 from ..config import settings
@@ -61,6 +61,22 @@ def _check_username_vs_employee(username: str, employee_no: str | None) -> None:
         raise HTTPException(400, "A username of 8 digits must be the account's own Employee No.")
 
 
+def staff_departments(db: DbSession) -> list[str]:
+    """The distinct departments on the staff list, sorted."""
+    names = db.scalars(select(Employee.department).where(Employee.on_list == true(), Employee.department != "")
+                       .distinct()).all()
+    return sorted({n.strip() for n in names if n and n.strip()})
+
+
+def _check_department(db: DbSession, department: str | None) -> str | None:
+    """An account not on the staff list may have a department, but only one the staff list has."""
+    if not department:
+        return None
+    if department not in staff_departments(db):
+        raise HTTPException(400, "Unknown department")
+    return department
+
+
 def _role_label(role: Role) -> str:
     return f"{role.application.name}:{role.name}"
 
@@ -112,6 +128,7 @@ def create_user(body: UserCreate, request: Request, background: BackgroundTasks,
         _check_domain(email)
     _ensure_unique(db, username=body.username, email=email)
     full_name = employee.name if employee else (body.full_name or "")
+    department = (employee.department or None) if employee else _check_department(db, body.department)
     wanted = set(body.role_ids)
     roles = db.scalars(select(Role).where(Role.id.in_(wanted))).all() if wanted else []
     if len(roles) != len(wanted):
@@ -122,6 +139,7 @@ def create_user(body: UserCreate, request: Request, background: BackgroundTasks,
         email=email,
         employee_no=body.employee_no,
         not_staff_reason=body.not_staff_reason,
+        department=department,
         password_hash=hash_password(body.password),
         is_admin=body.is_admin,
         is_active=body.is_active,
@@ -193,6 +211,7 @@ def update_user(user_id: int, body: UserUpdate, request: Request, db: DbSession 
             if list_email and list_email != user.email:
                 _ensure_unique(db, email=list_email, exclude_id=user.id)
             user.full_name, user.email = employee.name, list_email
+            user.department = employee.department or None
         elif not (data.get("email") or user.email):
             raise HTTPException(400, "An account without an email must keep its Employee No.")
         user.employee_no = new_no
@@ -203,8 +222,13 @@ def update_user(user_id: int, body: UserUpdate, request: Request, db: DbSession 
         if ("full_name" in data and employee and data["full_name"] != employee.name) or \
                 ("email" in data and str(data["email"]).lower() != list_email):
             raise HTTPException(400, "This account's name and email come from the staff list")
+        if "department" in data and (data["department"] or None) != ((employee.department if employee else None) or None):
+            raise HTTPException(400, "This account's name and email come from the staff list")
         data.pop("full_name", None)
         data.pop("email", None)
+        data.pop("department", None)
+    elif "department" in data:
+        user.department = _check_department(db, data.pop("department"))
     if user.employee_no != old_employee_no or "username" in data:
         _check_username_vs_employee(data.get("username", user.username), user.employee_no)
     if "username" in data and data["username"] != user.username:

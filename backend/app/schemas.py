@@ -48,6 +48,7 @@ class UserOut(ORM):
     email: str | None = None  # empty only for an account linked to an employee with no email
     employee_no: str | None = None
     not_staff_reason: str | None = None
+    department: str | None = None
     employee: EmployeeBrief | None = None
     is_active: bool
     is_admin: bool
@@ -85,12 +86,14 @@ class UserCreate(BaseModel):
     email: EmailStr | None = None
     employee_no: str | None = Field(default=None, pattern=EMPLOYEE_NO_PATTERN)
     not_staff_reason: str | None = Field(default=None, min_length=1, max_length=500)
+    # Only with not_staff_reason (one of the staff list's departments); an employee's comes from the staff list.
+    department: str | None = Field(default=None, max_length=255)
     password: str = Field(min_length=8, max_length=72)
     is_admin: bool = False
     is_active: bool = True
     role_ids: list[int] = []  # system access to give straight away (roles in any systems)
 
-    _strip_name = field_validator("full_name", "not_staff_reason", mode="before")(_strip)
+    _strip_name = field_validator("full_name", "not_staff_reason", "department", mode="before")(_strip)
 
     @model_validator(mode="after")
     def _employee_or_reason(self):
@@ -100,6 +103,8 @@ class UserCreate(BaseModel):
             raise ValueError("An account that is not on the staff list needs full_name and email")
         if self.employee_no is not None and (self.email is not None or self.full_name is not None):
             raise ValueError("An employee's name and email come from the staff list; don't send full_name or email")
+        if self.employee_no is not None and self.department is not None:
+            raise ValueError("An employee's department comes from the staff list; don't send department")
         return self
 
 
@@ -109,11 +114,12 @@ class UserUpdate(BaseModel):
     email: EmailStr | None = None
     # 8 digits links the account to that employee on the staff list; "" removes the link.
     employee_no: str | None = Field(default=None, pattern=r"^(\d{8})?$")
+    department: str | None = Field(default=None, max_length=255)  # "" clears it
     password: str | None = Field(default=None, min_length=8, max_length=72)
     is_admin: bool | None = None
     is_active: bool | None = None
 
-    _strip_name = field_validator("full_name", "employee_no", mode="before")(_strip)
+    _strip_name = field_validator("full_name", "employee_no", "department", mode="before")(_strip)
 
 
 class AssignRolesRequest(BaseModel):

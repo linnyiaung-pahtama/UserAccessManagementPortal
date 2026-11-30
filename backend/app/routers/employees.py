@@ -8,8 +8,14 @@ from ..deps import require_admin
 from ..models import Employee, User
 from ..schemas import EmployeeOut
 from ..staff import employee_outs
+from .users import staff_departments
 
 router = APIRouter(prefix="/api/admin/employees", tags=["admin: staff list"])
+
+
+@router.get("/departments", response_model=list[str])
+def list_departments(db: DbSession = Depends(get_db), _: User = Depends(require_admin)):
+    return staff_departments(db)
 
 
 @router.get("", response_model=list[EmployeeOut])

@@ -251,6 +251,11 @@ export default function AccessRequestsPage() {
                   <span className="hint">They can sign in with it too.</span>
                 </label>
                 <label className="span-2">
+                  Department
+                  <input value={approving.department || "None"} disabled />
+                  <span className="hint">From the staff list.</span>
+                </label>
+                <label className="span-2">
                   Username
                   <input
                     value={form.username}

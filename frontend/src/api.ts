@@ -77,6 +77,7 @@ export interface User {
   email: string | null; // none for an account linked to an employee with no email
   employee_no?: string | null;
   not_staff_reason?: string | null;
+  department?: string | null; // the staff list's for a linked account; otherwise optional
   employee?: EmployeeBrief | null;
   is_active: boolean;
   is_admin: boolean;

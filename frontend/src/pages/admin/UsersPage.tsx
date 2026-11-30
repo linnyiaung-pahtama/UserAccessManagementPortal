@@ -64,6 +64,7 @@ function UserPanel({ user: u, onOpen }: { user: UserListItem; onOpen: () => void
             <dt>Username</dt><dd><code>{u.username}</code></dd>
             <dt>Email</dt><dd>{u.email ?? <span className="muted">None</span>}</dd>
             {u.employee_no && <><dt>Employee No.</dt><dd>{u.employee_no}</dd></>}
+            <dt>Department</dt><dd>{u.department || <span className="muted">None</span>}</dd>
             <dt>Created</dt><dd>{formatDate(u.created_at)}</dd>
             <dt>Last sign-in</dt><dd><TimeAgo value={u.last_login_at} /></dd>
             <dt>Password</dt><dd>{u.must_change_password ? <Badge tone="amber">Must change at next sign-in</Badge> : <Badge tone="green">Set by user</Badge>}</dd>
@@ -89,6 +90,7 @@ const FILTERS = {
   admins: { label: "Admins", match: (u: UserListItem) => u.is_admin },
 } as const;
 type FilterId = keyof typeof FILTERS;
+const NO_DEPARTMENT = "__none__"; // the department filter's "No department"
 
 export default function UsersPage() {
   const navigate = useNavigate();
@@ -107,8 +109,13 @@ export default function UsersPage() {
     api.get<Application[]>("/api/admin/applications").then((a) => setAppCount(a.length)).catch(() => {});
     api.get<{ open: number }>("/api/admin/access-requests/count").then((r) => setPending(r.open)).catch(() => {});
     api.get<AuditEntry[]>("/api/admin/audit?limit=5").then(setActivity).catch(() => {});
+    api.get<string[]>("/api/admin/employees/departments").then(setDepartments).catch(() => {});
   }, []);
   const [filter, setFilter] = useState<FilterId>("all");
+  // "" = all departments, NO_DEPARTMENT = accounts without one, else a department's name.
+  const [department, setDepartment] = useState("");
+  // The staff list's departments (to filter by, and to choose from for someone not on the list).
+  const [departments, setDepartments] = useState<string[]>([]);
   const [error, setError] = useState("");
 
   const [showForm, setShowForm] = useState(false);
@@ -122,6 +129,7 @@ export default function UsersPage() {
   const [employee, setEmployee] = useState<Employee | null>(null);
   const [notStaff, setNotStaff] = useState(false);
   const [reason, setReason] = useState("");
+  const [newDepartment, setNewDepartment] = useState(""); // only for someone not on the staff list; optional
   // An account made without an email: its sign-in details are shown once, to pass on in person.
   const [created, setCreated] = useState<{ user: UserDetail; password: string } | null>(null);
 
@@ -140,6 +148,7 @@ export default function UsersPage() {
     setEmployee(null);
     setNotStaff(false);
     setReason("");
+    setNewDepartment("");
     setRoleIds(new Set());
     setFormError("");
     setShowForm(true);
@@ -162,6 +171,7 @@ export default function UsersPage() {
   function toggleNotStaff(on: boolean) {
     setNotStaff(on);
     setEmployee(null);
+    setNewDepartment("");
     setForm((f) => ({ ...f, full_name: "", email: "", username: "" }));
   }
 
@@ -179,7 +189,7 @@ export default function UsersPage() {
         ...rest,
         // An employee's name and email come from the staff list; only someone not on it gives them here.
         ...(notStaff
-          ? { not_staff_reason: reason, full_name, email }
+          ? { not_staff_reason: reason, full_name, email, ...(newDepartment ? { department: newDepartment } : {}) }
           : { employee_no: employee!.employee_no }),
         role_ids: [...roleIds],
       };
@@ -207,15 +217,17 @@ export default function UsersPage() {
     if (id) navigate(`/admin/users/${id}`);
   }
 
-  const shown = users?.filter(FILTERS[filter].match) ?? [];
+  const shown = users?.filter((u) =>
+    FILTERS[filter].match(u) &&
+    (department === "" || (department === NO_DEPARTMENT ? !u.department : u.department === department))) ?? [];
   const selected = shown.find((u) => u.id === selectedId) ?? shown[0] ?? null;
 
   function exportCsv() {
     if (!users) return;
     const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
-    const rows = [["Name", "Username", "Email", "Status", "Admin", "Applications", "Last sign-in"]].concat(
+    const rows = [["Name", "Username", "Email", "Department", "Status", "Admin", "Applications", "Last sign-in"]].concat(
       shown.map((u) => [
-        u.full_name, u.username, u.email ?? "", u.is_active ? "Active" : "Disabled", u.is_admin ? "Yes" : "No",
+        u.full_name, u.username, u.email ?? "", u.department ?? "", u.is_active ? "Active" : "Disabled", u.is_admin ? "Yes" : "No",
         u.access.map((a) => `${a.application_name} (${a.roles.join("/")})`).join("; "),
         u.last_login_at ? formatDate(u.last_login_at) : "Never",
       ]),
@@ -265,6 +277,16 @@ export default function UsersPage() {
                   </button>
                 ))}
               </div>
+              <select
+                aria-label="Department"
+                value={department}
+                onChange={(e) => setDepartment(e.target.value)}
+                style={{ width: "auto", maxWidth: 190 }}
+              >
+                <option value="">All departments</option>
+                {departments.map((d) => <option key={d} value={d}>{d}</option>)}
+                <option value={NO_DEPARTMENT}>No department</option>
+              </select>
               <div className="search-box">
                 <Icon name="search" />
                 <input placeholder="Search name or email…" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -281,6 +303,7 @@ export default function UsersPage() {
                   <thead>
                     <tr>
                       <th>User</th>
+                      <th className="col-dept">Department</th>
                       <th className="col-status">Status</th>
                       <th className="col-apps">Apps</th>
                       <th className="col-last">Last sign-in</th>
@@ -307,6 +330,7 @@ export default function UsersPage() {
                             </div>
                           </div>
                         </td>
+                        <td className="col-dept truncate" title={u.department ?? undefined}>{u.department || <span className="muted">None</span>}</td>
                         <td className="col-status">{u.must_change_password && u.is_active ? <Badge tone="amber" dot>Pending</Badge> : <StatusBadge active={u.is_active} />}</td>
                         <td className="col-apps"><strong>{u.access.length}</strong></td>
                         <td className="col-last muted nowrap"><TimeAgo value={u.last_login_at} /></td>
@@ -412,6 +436,18 @@ export default function UsersPage() {
                   <span className="hint">From the staff list. They can sign in with it too.</span>
                 </label>
               )}
+              <label>
+                Department
+                {notStaff ? (
+                  <select value={newDepartment} onChange={(e) => setNewDepartment(e.target.value)}>
+                    <option value="">No department</option>
+                    {departments.map((d) => <option key={d} value={d}>{d}</option>)}
+                  </select>
+                ) : (
+                  <input value={employee?.department || "None"} disabled />
+                )}
+                <span className="hint">{notStaff ? "Optional. One of the staff list's departments." : "From the staff list."}</span>
+              </label>
               <label>
                 Username
                 <input

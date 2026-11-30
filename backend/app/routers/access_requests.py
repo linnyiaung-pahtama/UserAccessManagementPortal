@@ -209,7 +209,8 @@ def approve(request_id: int, body: AccessRequestApprove, request: Request, backg
             _check_domain(email)
         _ensure_unique(db, username=body.username, email=email)
         user = User(username=body.username, full_name=employee.name, email=email,
-                    employee_no=employee.employee_no, password_hash=hash_password(body.password),
+                    employee_no=employee.employee_no, department=employee.department or None,
+                    password_hash=hash_password(body.password),
                     must_change_password=True)  # temporary, like any admin-set password
         db.add(user)
         audit(db, admin, "user.create", target=user.username,
@@ -217,6 +218,7 @@ def approve(request_id: int, body: AccessRequestApprove, request: Request, backg
     elif user.employee_no is None:
         _check_username_vs_employee(user.username, employee.employee_no)
         user.employee_no, user.not_staff_reason = employee.employee_no, None
+        user.department = employee.department or None
         user.full_name = employee.name  # a linked account's name is the staff list's (its email already matches)
         audit(db, admin, "user.link_employee", target=user.username, detail=employee.employee_no, request=request)
     if role not in user.roles:
