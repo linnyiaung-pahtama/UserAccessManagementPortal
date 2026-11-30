@@ -390,7 +390,7 @@ export default function UsersPage() {
           </div>
           {(employee || notStaff) && (
             <>
-              <label className="span-2">
+              <label className={notStaff ? "span-2" : undefined}>
                 Full name
                 {notStaff ? (
                   <input
@@ -405,6 +405,13 @@ export default function UsersPage() {
                 )}
                 {!notStaff && <span className="hint">From the staff list.</span>}
               </label>
+              {!notStaff && (
+                <label>
+                  Employee No.
+                  <input value={employee?.employee_no ?? ""} disabled />
+                  <span className="hint">From the staff list. They can sign in with it too.</span>
+                </label>
+              )}
               <label>
                 Username
                 <input
@@ -414,7 +421,6 @@ export default function UsersPage() {
                   title="3–100 letters, digits, dots, underscores or dashes"
                   onChange={(e) => setForm({ ...form, username: e.target.value })}
                 />
-                {employee && <span className="hint">They can also sign in with their Employee No.</span>}
               </label>
               <label>
                 Email

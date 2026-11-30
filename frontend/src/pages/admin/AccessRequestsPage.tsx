@@ -240,10 +240,15 @@ export default function AccessRequestsPage() {
             </p>
             {!approving.user_id && (
               <>
-                <label className="span-2">
+                <label>
                   Full name
                   <input value={approving.employee_name ?? ""} disabled />
                   <span className="hint">From the staff list.</span>
+                </label>
+                <label>
+                  Employee No.
+                  <input value={approving.employee_no ?? ""} disabled />
+                  <span className="hint">They can sign in with it too.</span>
                 </label>
                 <label className="span-2">
                   Username
