@@ -1,4 +1,4 @@
-﻿"""Sign in with Employee No. and the employee_no token claim."""
+"""Sign in with Employee No. and the employee_no token claim."""
 import jwt
 from fastapi.testclient import TestClient
 from urllib.parse import parse_qs, urlparse

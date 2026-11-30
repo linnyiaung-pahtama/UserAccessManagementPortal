@@ -1,4 +1,4 @@
-﻿"""Creating accounts: an employee or a reason, 8-digit usernames; accounts without email."""
+"""Creating accounts: an employee or a reason, 8-digit usernames; accounts without email."""
 import pytest
 
 from app.models import AuditLog
