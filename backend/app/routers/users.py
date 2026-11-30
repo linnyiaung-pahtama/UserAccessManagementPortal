@@ -221,14 +221,14 @@ def update_user(user_id: int, body: UserUpdate, request: Request, db: DbSession 
         list_email = employee.email.lower() if employee and employee.email else None
         if ("full_name" in data and employee and data["full_name"] != employee.name) or \
                 ("email" in data and str(data["email"]).lower() != list_email):
-            raise HTTPException(400, "This account's name and email come from the staff list")
+            raise HTTPException(400, "This account's name, email and department come from the staff list")
         if "department" in data and (data["department"] or None) != ((employee.department if employee else None) or None):
-            raise HTTPException(400, "This account's name and email come from the staff list")
+            raise HTTPException(400, "This account's name, email and department come from the staff list")
         data.pop("full_name", None)
         data.pop("email", None)
         data.pop("department", None)
     elif "department" in data:
-        user.department = _check_department(db, data.pop("department"))
+        user.department = _check_department(db, data["department"])  # stays in `data`, so the audit lists it
     if user.employee_no != old_employee_no or "username" in data:
         _check_username_vs_employee(data.get("username", user.username), user.employee_no)
     if "username" in data and data["username"] != user.username:

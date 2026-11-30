@@ -15,7 +15,7 @@ CSV = ("Employee No. (new),Employee Name,Position / Job Title,Organization Unit/
        "00081003,Dept C,Clerk,Sales,,Yangon,,dept.c@pahtama.com\n"
        "00081004,Dept D,Clerk,,,Yangon,,dept.d@pahtama.com\n").encode()
 USERS = "/api/admin/users"
-LOCKED = "This account's name and email come from the staff list"
+LOCKED = "This account's name, email and department come from the staff list"
 REDIRECT = "http://dept.local/callback"
 
 

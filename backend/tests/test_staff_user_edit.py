@@ -56,7 +56,7 @@ def test_linked_account_name_and_email_are_locked(admin_client):
     for change in ({"full_name": "Someone Else"}, {"email": "other@pahtama.com"}):
         r = patch(admin_client, u["id"], **change)
         assert r.status_code == 400, change
-        assert r.json()["detail"] == "This account's name and email come from the staff list"
+        assert r.json()["detail"] == "This account's name, email and department come from the staff list"
     # sending the list's own values (as an unchanged form would) is fine
     assert patch(admin_client, u["id"], full_name="Edit A", email="edit.a@pahtama.com").status_code == 200
     # after removing the link they can be edited again
