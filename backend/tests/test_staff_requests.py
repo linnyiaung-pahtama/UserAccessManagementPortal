@@ -113,6 +113,16 @@ def test_approve_refuses_employee_not_on_list(admin_client, system, db_session):
     assert not [u for u in admin_client.get("/api/admin/users?q=a.new").json() if u["username"] == "a.new"]
 
 
+def test_approve_new_account_takes_name_from_staff_list(admin_client, system):
+    imp(admin_client, CSV_A)
+    ask(admin_client, system, employee_no="00070003")
+    req = open_requests(admin_client)[0]
+    r = approve(admin_client, req, system, username="c.new", password="Temp-pass-1", full_name="Someone Else")
+    assert r.status_code == 200, r.text
+    d = admin_client.get(f"/api/admin/users/{r.json()['user_id']}").json()
+    assert d["full_name"] == "C" and d["email"] == "c@pahtama.com"
+
+
 def test_needs_employee_no_or_email(admin_client, system):
     assert ask(admin_client, system).status_code == 422
 

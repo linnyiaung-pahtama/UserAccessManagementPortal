@@ -80,8 +80,9 @@ EMPLOYEE_NO_PATTERN = r"^\d{8}$"
 
 class UserCreate(BaseModel):
     username: str = Field(pattern=USERNAME_PATTERN)
-    full_name: str | None = Field(default=None, min_length=1, max_length=255)  # defaults to the employee's name
-    email: EmailStr | None = None  # defaults to the employee's email; required when not on the staff list
+    # Only for someone not on the staff list; an employee's account takes both from the staff list.
+    full_name: str | None = Field(default=None, min_length=1, max_length=255)
+    email: EmailStr | None = None
     employee_no: str | None = Field(default=None, pattern=EMPLOYEE_NO_PATTERN)
     not_staff_reason: str | None = Field(default=None, min_length=1, max_length=500)
     password: str = Field(min_length=8, max_length=72)
@@ -97,6 +98,8 @@ class UserCreate(BaseModel):
             raise ValueError("Give either employee_no or not_staff_reason (exactly one)")
         if self.employee_no is None and (self.email is None or self.full_name is None):
             raise ValueError("An account that is not on the staff list needs full_name and email")
+        if self.employee_no is not None and (self.email is not None or self.full_name is not None):
+            raise ValueError("An employee's name and email come from the staff list; don't send full_name or email")
         return self
 
 
@@ -359,12 +362,9 @@ class AccessRequestOut(BaseModel):
 
 class AccessRequestApprove(BaseModel):
     role_id: int
-    # Only when there is no account with the request's email yet: the new account.
+    # Only when the employee has no account yet: the new account (its name and email come from the staff list).
     username: str | None = Field(default=None, pattern=USERNAME_PATTERN)
-    full_name: str | None = Field(default=None, max_length=255)
     password: str | None = Field(default=None, min_length=8, max_length=72)
-
-    _strip_name = field_validator("full_name", mode="before")(_strip)
 
 
 class AccessRequestDecline(BaseModel):

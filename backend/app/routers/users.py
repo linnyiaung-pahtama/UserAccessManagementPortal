@@ -105,12 +105,13 @@ def create_user(body: UserCreate, request: Request, background: BackgroundTasks,
         if db.scalar(select(User.id).where(User.employee_no == employee.employee_no)):
             raise HTTPException(409, "This employee already has an account")
     _check_username_vs_employee(body.username, body.employee_no)
-    email = (str(body.email) if body.email else (employee.email if employee else None)) or None
+    # An employee's name and email come from the staff list (the schema refuses others); not-staff accounts give both.
+    email = (employee.email if employee else str(body.email)) or None
     email = email.lower() if email else None
-    if email:
+    if email and not employee:
         _check_domain(email)
     _ensure_unique(db, username=body.username, email=email)
-    full_name = body.full_name or (employee.name if employee else "")
+    full_name = employee.name if employee else (body.full_name or "")
     wanted = set(body.role_ids)
     roles = db.scalars(select(Role).where(Role.id.in_(wanted))).all() if wanted else []
     if len(roles) != len(wanted):

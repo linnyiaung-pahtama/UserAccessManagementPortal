@@ -208,7 +208,7 @@ def approve(request_id: int, body: AccessRequestApprove, request: Request, backg
         if email:
             _check_domain(email)
         _ensure_unique(db, username=body.username, email=email)
-        user = User(username=body.username, full_name=body.full_name or employee.name, email=email,
+        user = User(username=body.username, full_name=employee.name, email=email,
                     employee_no=employee.employee_no, password_hash=hash_password(body.password),
                     must_change_password=True)  # temporary, like any admin-set password
         db.add(user)

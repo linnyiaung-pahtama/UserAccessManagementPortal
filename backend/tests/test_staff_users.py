@@ -58,6 +58,16 @@ def test_create_unknown_employee_is_400(admin_client):
     assert r.status_code == 400 and r.json()["detail"] == "Not on the staff list"
 
 
+def test_employee_name_and_email_come_from_staff_list(admin_client):
+    imp(admin_client, CSV_A)  # 00070001: name A, a@pahtama.com
+    for extra in ({"full_name": "Someone Else"}, {"email": "other@pahtama.com"}):
+        r = create(admin_client, username="user.x", employee_no="00070001", password="Temp-pass-1", **extra)
+        assert r.status_code == 422, extra
+    r = create(admin_client, username="user.x", employee_no="00070001", password="Temp-pass-1")
+    assert r.status_code == 201
+    assert r.json()["full_name"] == "A" and r.json()["email"] == "a@pahtama.com"
+
+
 def test_one_account_per_employee(admin_client):
     imp(admin_client, CSV_A)
     create(admin_client, username="user.b1", employee_no="00070002", password="Temp-pass-1")

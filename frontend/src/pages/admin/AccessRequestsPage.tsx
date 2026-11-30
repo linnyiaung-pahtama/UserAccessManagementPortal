@@ -74,7 +74,7 @@ export default function AccessRequestsPage() {
     try {
       const body = approving.user_id
         ? { role_id: Number(form.role_id) }
-        : { role_id: Number(form.role_id), username: form.username, full_name: form.full_name, password: form.password };
+        : { role_id: Number(form.role_id), username: form.username, password: form.password };
       const done = await api.post<AccessRequest>(`/api/admin/access-requests/${approving.id}/approve`, body);
       const told = approving.user_id
         ? done.emailed ? "They're emailed." : "Mail isn't set up: let them know yourself."
@@ -82,7 +82,7 @@ export default function AccessRequestsPage() {
           ? "Their username and temporary password are emailed to them."
           : "Mail isn't set up: give them their username and temporary password yourself.";
       if (!approving.user_id && !approving.email) {
-        setCreated({ username: done.username ?? form.username, employeeNo: approving.employee_no, name: approving.employee_name ?? form.full_name, password: form.password });
+        setCreated({ username: done.username ?? form.username, employeeNo: approving.employee_no, name: approving.employee_name ?? "", password: form.password });
         toast(`${done.username} created with access to ${done.application_name}.`);
       } else {
         toast(`${done.username} ${approving.user_id ? "now has" : "created with"} access to ${done.application_name}. ${told}`);
@@ -239,13 +239,8 @@ export default function AccessRequestsPage() {
               <>
                 <label className="span-2">
                   Full name
-                  <input
-                    value={form.full_name}
-                    required
-                    maxLength={255}
-                    placeholder="e.g. Mya Thida"
-                    onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-                  />
+                  <input value={approving.employee_name ?? ""} disabled />
+                  <span className="hint">From the staff list.</span>
                 </label>
                 <label className="span-2">
                   Username

@@ -179,10 +179,13 @@ export default function UsersPage() {
     }
     setSaving(true);
     try {
+      const { full_name, email, ...rest } = form;
       const body = {
-        ...form,
-        email: form.email || undefined,
-        ...(notStaff ? { not_staff_reason: reason } : { employee_no: employee!.employee_no }),
+        ...rest,
+        // An employee's name and email come from the staff list; only someone not on it gives them here.
+        ...(notStaff
+          ? { not_staff_reason: reason, full_name, email }
+          : { employee_no: employee!.employee_no }),
         role_ids: [...roleIds],
       };
       const made = await api.post<UserDetail>("/api/admin/users", body);
@@ -394,13 +397,18 @@ export default function UsersPage() {
             <>
               <label className="span-2">
                 Full name
-                <input
-                  value={form.full_name}
-                  required
-                  maxLength={255}
-                  placeholder="e.g. Mya Thida"
-                  onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-                />
+                {notStaff ? (
+                  <input
+                    value={form.full_name}
+                    required
+                    maxLength={255}
+                    placeholder="e.g. Mya Thida"
+                    onChange={(e) => setForm({ ...form, full_name: e.target.value })}
+                  />
+                ) : (
+                  <input value={employee?.name ?? ""} disabled />
+                )}
+                {!notStaff && <span className="hint">From the staff list.</span>}
               </label>
               <label>
                 Username
@@ -415,19 +423,25 @@ export default function UsersPage() {
               </label>
               <label>
                 Email
-                <input
-                  type="email"
-                  value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value.toLowerCase() })}
-                  placeholder={`name@${EMAIL_DOMAIN}`}
-                  pattern={EMAIL_PATTERN}
-                  title={`Use a company address ending in @${EMAIL_DOMAIN}`}
-                  required={notStaff}
-                />
+                {notStaff ? (
+                  <input
+                    type="email"
+                    value={form.email}
+                    onChange={(e) => setForm({ ...form, email: e.target.value.toLowerCase() })}
+                    placeholder={`name@${EMAIL_DOMAIN}`}
+                    pattern={EMAIL_PATTERN}
+                    title={`Use a company address ending in @${EMAIL_DOMAIN}`}
+                    required
+                  />
+                ) : (
+                  <input value={employee?.email ?? "None"} disabled />
+                )}
                 <span className="hint">
-                  {notStaff || employee?.email
+                  {notStaff
                     ? `Company address only (@${EMAIL_DOMAIN}).`
-                    : "No email on the staff list for this employee. The account is made without one; you pass the sign-in details on yourself."}
+                    : employee?.email
+                      ? "From the staff list."
+                      : "No email on the staff list for this employee. The account is made without one; you pass the sign-in details on yourself."}
                 </span>
               </label>
             </>
