@@ -154,6 +154,7 @@ def test_approve_links_existing_unlinked_account(admin_client, system, db_sessio
     assert r.json()["username"] == "a.old" and r.json()["current_roles"] == ["viewer"]
     d = admin_client.get(f"/api/admin/users/{uid}").json()
     assert d["employee_no"] == "00070001" and d["not_staff_reason"] is None
+    assert d["full_name"] == "A"  # takes the staff list's name ("A Old" before)
     assert "user.link_employee" in {a.action for a in db_session.query(AuditLog).filter(AuditLog.target == "a.old")}
     assert admin_client.mails[-1] == (["a@pahtama.com"], "Your access to Staff Req System is approved")
 

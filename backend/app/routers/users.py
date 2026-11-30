@@ -188,9 +188,23 @@ def update_user(user_id: int, body: UserUpdate, request: Request, db: DbSession 
             if db.scalar(select(User.id).where(User.employee_no == new_no, User.id != user.id)):
                 raise HTTPException(409, "This employee already has an account")
             user.not_staff_reason = None  # now on the staff list
+            # The account takes its name and email from the staff list from now on.
+            list_email = employee.email.lower() if employee.email else None
+            if list_email and list_email != user.email:
+                _ensure_unique(db, email=list_email, exclude_id=user.id)
+            user.full_name, user.email = employee.name, list_email
         elif not (data.get("email") or user.email):
             raise HTTPException(400, "An account without an email must keep its Employee No.")
         user.employee_no = new_no
+    if user.employee_no:
+        # A linked account's name and email are the staff list's; they can't be set to anything else here.
+        employee = db.scalar(select(Employee).where(Employee.employee_no == user.employee_no))
+        list_email = employee.email.lower() if employee and employee.email else None
+        if ("full_name" in data and employee and data["full_name"] != employee.name) or \
+                ("email" in data and str(data["email"]).lower() != list_email):
+            raise HTTPException(400, "This account's name and email come from the staff list")
+        data.pop("full_name", None)
+        data.pop("email", None)
     if user.employee_no != old_employee_no or "username" in data:
         _check_username_vs_employee(data.get("username", user.username), user.employee_no)
     if "username" in data and data["username"] != user.username:

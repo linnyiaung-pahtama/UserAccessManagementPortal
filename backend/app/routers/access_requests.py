@@ -217,6 +217,7 @@ def approve(request_id: int, body: AccessRequestApprove, request: Request, backg
     elif user.employee_no is None:
         _check_username_vs_employee(user.username, employee.employee_no)
         user.employee_no, user.not_staff_reason = employee.employee_no, None
+        user.full_name = employee.name  # a linked account's name is the staff list's (its email already matches)
         audit(db, admin, "user.link_employee", target=user.username, detail=employee.employee_no, request=request)
     if role not in user.roles:
         user.roles.append(role)

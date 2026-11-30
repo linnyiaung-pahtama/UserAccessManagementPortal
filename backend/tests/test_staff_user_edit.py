@@ -42,6 +42,35 @@ def test_set_employee_no_links_and_clears_reason(admin_client, db_session):
     assert "Employee No. none -> 00071001" in log.detail
 
 
+def test_linking_takes_name_and_email_from_staff_list(admin_client):
+    u = make(admin_client, "edit.ten")  # own name and email
+    r = patch(admin_client, u["id"], employee_no="00071001")
+    assert r.json()["full_name"] == "Edit A" and r.json()["email"] == "edit.a@pahtama.com"
+    r = patch(admin_client, u["id"], employee_no="00071002")  # an employee with no email on the list
+    assert r.status_code == 200 and r.json()["full_name"] == "Edit B" and r.json()["email"] is None
+
+
+def test_linked_account_name_and_email_are_locked(admin_client):
+    u = make(admin_client, "edit.eleven")
+    assert patch(admin_client, u["id"], employee_no="00071001").status_code == 200
+    for change in ({"full_name": "Someone Else"}, {"email": "other@pahtama.com"}):
+        r = patch(admin_client, u["id"], **change)
+        assert r.status_code == 400, change
+        assert r.json()["detail"] == "This account's name and email come from the staff list"
+    # sending the list's own values (as an unchanged form would) is fine
+    assert patch(admin_client, u["id"], full_name="Edit A", email="edit.a@pahtama.com").status_code == 200
+    # after removing the link they can be edited again
+    assert patch(admin_client, u["id"], employee_no="").status_code == 200
+    assert patch(admin_client, u["id"], full_name="Free Again").json()["full_name"] == "Free Again"
+
+
+def test_linking_to_email_used_by_another_account_is_409(admin_client):
+    make(admin_client, "edit.a")  # owns edit.a@pahtama.com, the email of employee 00071001
+    u = make(admin_client, "edit.twelve")
+    r = patch(admin_client, u["id"], employee_no="00071001")
+    assert r.status_code == 409
+
+
 def test_then_signs_in_with_employee_no(admin_client, client):
     u = make(admin_client, "edit.two")
     assert patch(admin_client, u["id"], employee_no="00071001").status_code == 200

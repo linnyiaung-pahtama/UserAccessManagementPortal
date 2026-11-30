@@ -87,11 +87,13 @@ export default function UserDetailPage() {
     }
     const { password, full_name, email, employee_no, ...rest } = { ...profile, username };
     const newNo = employee_no.trim();
+    // A linked account (or one being linked now) takes its name and email from the staff list.
+    const fromList = !!(user.employee_no || newNo);
     // An older account may have no name yet; it can still be saved without one.
     const body = {
       ...rest,
-      ...(email.trim() ? { email: email.trim() } : {}),
-      ...(full_name.trim() ? { full_name: full_name.trim() } : {}),
+      ...(!fromList && email.trim() ? { email: email.trim() } : {}),
+      ...(!fromList && full_name.trim() ? { full_name: full_name.trim() } : {}),
       ...(password ? { password } : {}),
       ...(newNo !== (user.employee_no ?? "") ? { employee_no: newNo } : {}), // "" removes it
     };
@@ -263,13 +265,27 @@ export default function UserDetailPage() {
             </label>
             <label>
               Full name
-              <input value={profile.full_name} onChange={(e) => setProfile({ ...profile, full_name: e.target.value })} maxLength={255} placeholder="e.g. Mya Thida" />
-              <span className="hint">Shown in the portal, and sent to systems as the person's name.</span>
+              {user.employee_no ? (
+                <input value={user.full_name} disabled />
+              ) : (
+                <input value={profile.full_name} onChange={(e) => setProfile({ ...profile, full_name: e.target.value })} maxLength={255} placeholder="e.g. Mya Thida" />
+              )}
+              <span className="hint">
+                {user.employee_no ? "From the staff list." : "Shown in the portal, and sent to systems as the person's name."}
+              </span>
             </label>
             <label>
               Email
-              <input type="email" value={profile.email} onChange={(e) => setProfile({ ...profile, email: e.target.value })} required={!!user.email} />
-              <span className="hint">{user.email ? "A new address must end in @" + EMAIL_DOMAIN + "." : "None yet. An address ending in @" + EMAIL_DOMAIN + " can be added."}</span>
+              {user.employee_no ? (
+                <input value={user.email ?? "None"} disabled />
+              ) : (
+                <input type="email" value={profile.email} onChange={(e) => setProfile({ ...profile, email: e.target.value })} required={!!user.email} />
+              )}
+              <span className="hint">
+                {user.employee_no
+                  ? user.email ? "From the staff list." : "None on the staff list."
+                  : user.email ? "A new address must end in @" + EMAIL_DOMAIN + "." : "None yet. An address ending in @" + EMAIL_DOMAIN + " can be added."}
+              </span>
             </label>
             <label>
               Employee No.
@@ -283,7 +299,11 @@ export default function UserDetailPage() {
                 title="8 digits, as on the staff list"
                 required={!user.email}
               />
-              <span className="hint">From the staff list. Lets them sign in with it too. Leave empty if they're not on the list.</span>
+              <span className="hint">
+                {user.employee_no
+                  ? "Lets them sign in with it too. Changing it takes the name and email of that employee."
+                  : "From the staff list. Saving it replaces the name and email with the list's, and lets them sign in with it."}
+              </span>
             </label>
             <label>
               Reset password
