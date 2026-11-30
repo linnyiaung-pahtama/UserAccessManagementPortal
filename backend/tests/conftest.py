@@ -28,19 +28,19 @@ def client():
 
 @pytest.fixture()
 def db_session(client):
-    """A session on the test database; rows it adds to users/employees/access_requests/staff_uploads are
+    """A session on the test database; rows it adds to users/employees/access_requests are
     removed afterwards."""
     from app.database import SessionLocal
-    from app.models import AccessRequest, Employee, StaffUpload, User
+    from app.models import AccessRequest, Employee, User
 
-    tables = (User, Employee, AccessRequest, StaffUpload)
+    tables = (User, Employee, AccessRequest)
     s = SessionLocal()
     before = {t: {i for (i,) in s.query(t.id)} for t in tables}
     try:
         yield s
     finally:
         s.rollback()
-        for t in (AccessRequest, User, Employee, StaffUpload):
+        for t in (AccessRequest, User, Employee):
             for row in s.query(t).filter(t.id.notin_(before[t]) if before[t] else True).all():
                 s.delete(row)
         s.commit()

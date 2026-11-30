@@ -216,7 +216,7 @@ class AuditLog(Base):
 
 
 class Employee(Base):
-    """A person on the staff list (uploaded from HR's Excel sheet). employee_no is the key: 8 digits, as text."""
+    """A person on the staff list (seeded from HR's Excel sheet with app.seed_staff). employee_no is the key: 8 digits, as text."""
 
     __tablename__ = "employees"
 
@@ -229,21 +229,5 @@ class Employee(Base):
     work_location: Mapped[str] = mapped_column(Unicode(255), default="")
     old_employee_no: Mapped[str | None] = mapped_column(Unicode(20), nullable=True)
     email: Mapped[str | None] = mapped_column(Unicode(255), nullable=True, index=True)
-    on_list: Mapped[bool] = mapped_column(Boolean, default=True)  # False = left (missing from the latest upload)
+    on_list: Mapped[bool] = mapped_column(Boolean, default=True)  # seeding always sets True
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
-
-
-class StaffUpload(Base):
-    """One staff list upload: who uploaded, and what changed. The file itself is not kept."""
-
-    __tablename__ = "staff_uploads"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    uploaded_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
-    uploaded_by: Mapped[str] = mapped_column(Unicode(100))
-    file_name: Mapped[str] = mapped_column(Unicode(255), default="")
-    added: Mapped[int] = mapped_column(default=0)
-    changed: Mapped[int] = mapped_column(default=0)
-    left: Mapped[int] = mapped_column(default=0)
-    problems: Mapped[int] = mapped_column(default=0)
-    total: Mapped[int] = mapped_column(default=0)

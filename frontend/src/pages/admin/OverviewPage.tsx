@@ -71,16 +71,6 @@ export default function OverviewPage() {
           tone={problems > 0 ? "red" : "green"}
           to="/admin/audit"
         />
-        {data.leavers > 0 && (
-          <Stat
-            icon="alert"
-            label="Leavers to review"
-            value={data.leavers}
-            sub="off the staff list, account still enabled"
-            tone="red"
-            to="/admin/employees"
-          />
-        )}
       </div>
 
       <div className="two-col">

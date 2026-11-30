@@ -4,6 +4,7 @@ import pytest
 import app.routers.access_requests as access_requests
 from app.models import AccessRequest, AuditLog, Employee, User
 from app.security import hash_password
+from tests.staff_helpers import seed_csv
 
 HEADER = "Employee No. (new),Employee Name,Position / Job Title,Organization Unit/ Department,Sub Department," \
          "Work Location,Employee No. (old),Email\n"
@@ -11,8 +12,6 @@ L1 = "00070001,A,Clerk,Sales,North,Yangon,1001,a@pahtama.com\n"
 L2 = "00070002,B,Manager,Finance,,Yangon,1002,#N/A\n"
 L3 = "00070003,C,Driver,Logistics,,Mandalay,,c@pahtama.com\n"
 CSV_A = (HEADER + L1 + L2 + L3).encode()
-CSV_WITHOUT_00070002 = (HEADER + L1 + L3).encode()
-EMP = "/api/admin/employees"
 ADM = "/api/admin/access-requests"
 REDIRECT = "http://req.local/callback"
 NOT_FOUND = "We couldn't find you on the staff list. Ask your manager or IT."
@@ -40,10 +39,7 @@ def system(admin_client):
 
 
 def imp(c, data):
-    pv = c.post(f"{EMP}/preview", files={"file": ("s.csv", data)}).json()
-    r = c.post(f"{EMP}/import", json={
-        "file_name": "s.csv", "rows": pv["rows"], "problem_nos": [p["employee_no"] for p in pv["problems"]]})
-    assert r.status_code == 200, r.text
+    seed_csv(data)
 
 
 def ask(c, system, **kw):
@@ -83,12 +79,6 @@ def test_unknown_employee_told_plainly(admin_client, system):
     assert open_requests(admin_client) == []
 
 
-def test_leaver_cannot_request(admin_client, system):
-    imp(admin_client, CSV_A)
-    imp(admin_client, CSV_WITHOUT_00070002)
-    assert ask(admin_client, system, employee_no="00070002").status_code == 404
-
-
 def test_employee_no_with_someone_elses_email_is_refused(admin_client, system):
     imp(admin_client, CSV_A)
     r = ask(admin_client, system, employee_no="00070001", email="attacker@pahtama.com")
@@ -112,11 +102,12 @@ def test_entered_email_ignored_when_list_has_none(admin_client, system):
     assert users[0]["email"] is None
 
 
-def test_approve_does_not_fall_back_to_email_when_employee_left(admin_client, system):
+def test_approve_refuses_employee_not_on_list(admin_client, system, db_session):
     imp(admin_client, CSV_A)
     ask(admin_client, system, employee_no="00070001")
     req = open_requests(admin_client)[0]
-    imp(admin_client, CSV_WITHOUT_00070002.replace(b"00070001,A,", b"00070009,A,"))  # 00070001 leaves; A's email moves
+    db_session.query(Employee).filter(Employee.employee_no == "00070001").one().on_list = False
+    db_session.commit()
     r = approve(admin_client, req, system, username="a.new", password="Temp-pass-1")
     assert r.status_code == 400
     assert not [u for u in admin_client.get("/api/admin/users?q=a.new").json() if u["username"] == "a.new"]
@@ -141,7 +132,6 @@ def test_duplicate_open_request_not_repeated(admin_client, system):
 
 def test_approve_links_existing_unlinked_account(admin_client, system, db_session):
     imp(admin_client, CSV_A)
-    # Created after the import: importing links by email, so an earlier account would already be linked.
     db_session.add(User(username="a.old", full_name="A Old", email="a@pahtama.com",
                         password_hash=hash_password("Temp-pass-1"), not_staff_reason="before the list"))
     db_session.commit()
@@ -169,12 +159,13 @@ def test_approve_uses_account_linked_to_employee(admin_client, system):
     assert len(admin_client.get("/api/admin/users?q=a.linked").json()) == 1
 
 
-def test_legacy_email_only_request_finds_account_linked_by_import(admin_client, system, db_session):
-    u = User(username="a.old", full_name="A Old", email="a@pahtama.com", password_hash=hash_password("Temp-pass-1"))
+def test_legacy_email_only_request_finds_account_linked_to_employee(admin_client, system, db_session):
+    imp(admin_client, CSV_A)
+    u = User(username="a.old", full_name="A Old", email="a@pahtama.com", employee_no="00070001",
+             password_hash=hash_password("Temp-pass-1"))
     db_session.add(u)
     db_session.commit()
     uid = u.id
-    imp(admin_client, CSV_A)  # links a.old to 00070001
     db_session.add(AccessRequest(email="a@pahtama.com", application_id=system["id"]))  # filed before Employee No.
     db_session.commit()
     req = open_requests(admin_client)[0]

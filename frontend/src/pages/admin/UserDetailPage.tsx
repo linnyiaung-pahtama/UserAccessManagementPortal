@@ -2,10 +2,9 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, EMAIL_DOMAIN, errorMessage, generatePassword, parseDate, type Application, type Employee, type UserDetail } from "../../api";
 import { useAuth } from "../../auth";
-import { EmployeePicker } from "../../components/EmployeePicker";
 import { useFeedback } from "../../components/feedback";
 import Icon from "../../components/Icon";
-import { Alert, Avatar, Badge, HeroCard, Modal, PasswordInput, Spinner, StatusBadge, TimeAgo } from "../../components/ui";
+import { Alert, Avatar, Badge, HeroCard, PasswordInput, Spinner, StatusBadge, TimeAgo } from "../../components/ui";
 
 export default function UserDetailPage() {
   const { id } = useParams();
@@ -23,13 +22,6 @@ export default function UserDetailPage() {
 
   // The staff-list record for the linked employee (the account only carries a short version of it).
   const [employee, setEmployee] = useState<Employee | null>(null);
-  const [linking, setLinking] = useState(false);
-  const [pick, setPick] = useState<Employee | null>(null);
-  const [notStaff, setNotStaff] = useState(false);
-  const [reason, setReason] = useState("");
-  const [linkError, setLinkError] = useState("");
-  const [savingLink, setSavingLink] = useState(false);
-
   useEffect(() => {
     Promise.all([api.get<UserDetail>(`/api/admin/users/${id}`), api.get<Application[]>("/api/admin/applications")])
       .then(([u, a]) => {
@@ -48,34 +40,6 @@ export default function UserDetailPage() {
       .then((list) => setEmployee(list.find((e) => e.employee_no === employeeNo) ?? null))
       .catch(() => setEmployee(null)); // the panel falls back to the short version on the account
   }, [employeeNo]);
-
-  function openLink() {
-    setPick(null);
-    setNotStaff(false);
-    setReason(user?.not_staff_reason ?? "");
-    setLinkError("");
-    setLinking(true);
-  }
-
-  async function saveLink(e: FormEvent) {
-    e.preventDefault();
-    if (!notStaff && !pick) {
-      setLinkError("Choose an employee, or mark the account as not on the staff list.");
-      return;
-    }
-    setLinkError("");
-    setSavingLink(true);
-    try {
-      const u = await api.post<UserDetail>(`/api/admin/users/${id}/employee`, notStaff ? { not_staff_reason: reason } : { employee_no: pick!.employee_no });
-      load(u);
-      setLinking(false);
-      toast(notStaff ? "Marked as not on the staff list" : `Linked to ${pick!.name}`);
-    } catch (err) {
-      setLinkError(errorMessage(err));
-    } finally {
-      setSavingLink(false);
-    }
-  }
 
   function load(u: UserDetail) {
     setUser(u);
@@ -254,7 +218,6 @@ export default function UserDetailPage() {
           <div className="card">
             <div className="card-header">
               <h2>Employee</h2>
-              <button className="btn small" onClick={openLink}>{user.employee_no || user.not_staff_reason ? "Change" : "Link to employee"}</button>
             </div>
             {user.employee_no ? (
               <>
@@ -273,7 +236,7 @@ export default function UserDetailPage() {
             ) : user.not_staff_reason ? (
               <p className="muted small"><strong>Not on the staff list.</strong> {user.not_staff_reason}</p>
             ) : (
-              <p className="muted small">Not linked to the staff list yet.</p>
+              <p className="muted small">Not linked to an employee.</p>
             )}
           </div>
 
@@ -334,38 +297,6 @@ export default function UserDetailPage() {
           )}
         </div>
       </div>
-
-      <Modal
-        open={linking}
-        title="Link to employee"
-        onClose={() => setLinking(false)}
-        footer={
-          <>
-            <button className="btn" onClick={() => setLinking(false)}>Cancel</button>
-            <button className="btn primary" form="link-employee" disabled={savingLink}>{savingLink ? "Saving…" : "Save"}</button>
-          </>
-        }
-      >
-        <form id="link-employee" className="stack" onSubmit={saveLink}>
-          <Alert>{linkError}</Alert>
-          {notStaff ? (
-            <label>
-              Why are they not on the staff list?
-              <input value={reason} required autoFocus maxLength={500} placeholder="e.g. Contractor, external auditor" onChange={(e) => setReason(e.target.value)} />
-              {!user.email && <span className="hint">This account has no email, so it must stay linked to an employee.</span>}
-            </label>
-          ) : (
-            <div>
-              <div className="label">Employee</div>
-              <EmployeePicker value={pick} onChange={setPick} autoFocus />
-            </div>
-          )}
-          <label className="check">
-            <input type="checkbox" checked={notStaff} onChange={(e) => { setNotStaff(e.target.checked); setPick(null); }} />
-            <span>Not on the staff list</span>
-          </label>
-        </form>
-      </Modal>
 
       {dirty && (
         <div className="save-bar">

@@ -125,7 +125,6 @@ export default function Layout() {
               <div className="nav-section">Access admin</div>
               <NavItem to="/admin" end icon="home" label="Overview" />
               <NavItem to="/admin/users" icon="users" label="Users" />
-              <NavItem to="/admin/employees" icon="briefcase" label="Employees" />
               <NavItem to="/admin/applications" icon="layers" label="Applications & Roles" />
               <NavItem to="/admin/access-requests" icon="fileText" label="Access Requests" count={openRequests} />
               <NavItem to="/admin/audit" icon="clock" label="Sign-in & Audit Logs" />

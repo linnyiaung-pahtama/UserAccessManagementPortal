@@ -100,19 +100,6 @@ class UserCreate(BaseModel):
         return self
 
 
-class LinkEmployeeRequest(BaseModel):
-    employee_no: str | None = Field(default=None, pattern=EMPLOYEE_NO_PATTERN)
-    not_staff_reason: str | None = Field(default=None, min_length=1, max_length=500)
-
-    _strip_reason = field_validator("not_staff_reason", mode="before")(_strip)
-
-    @model_validator(mode="after")
-    def _exactly_one(self):
-        if (self.employee_no is None) == (self.not_staff_reason is None):
-            raise ValueError("Give either employee_no or not_staff_reason (exactly one)")
-        return self
-
-
 class UserUpdate(BaseModel):
     username: str | None = Field(default=None, pattern=USERNAME_PATTERN)
     full_name: str | None = Field(default=None, min_length=1, max_length=255)
@@ -308,7 +295,6 @@ class Overview(BaseModel):
     failed_sign_ins_24h: int
     sso_grants_24h: int
     denied_24h: int
-    leavers: int
     systems: list[SystemSummary]
 
 
@@ -385,23 +371,6 @@ class AccessRequestDecline(BaseModel):
 
 # ---------------------------------------------------------------- staff list
 
-class StaffRowModel(BaseModel):
-    employee_no: str
-    name: str
-    position: str = ""
-    department: str = ""
-    sub_department: str = ""
-    work_location: str = ""
-    old_employee_no: str | None = None
-    email: str | None = None
-
-
-class StaffProblemModel(BaseModel):
-    row: int
-    employee_no: str
-    message: str
-
-
 class EmployeeOut(BaseModel):
     employee_no: str
     name: str
@@ -415,51 +384,6 @@ class EmployeeOut(BaseModel):
     user_id: int | None = None
     username: str | None = None
     user_active: bool | None = None
-
-
-class StaffChangeModel(BaseModel):
-    employee_no: str
-    name: str
-    field: str
-    old: str | None
-    new: str | None
-
-
-class LinkedAccountDiffModel(BaseModel):
-    user_id: int
-    username: str
-    field: str  # name or email
-    account_value: str | None
-    list_value: str | None
-
-
-class StaffPreview(BaseModel):
-    file_name: str
-    total: int
-    rows: list[StaffRowModel]
-    problems: list[StaffProblemModel]
-    added: list[StaffRowModel]
-    changed: list[StaffChangeModel]
-    left: list[EmployeeOut]
-    linked_accounts_differ: list[LinkedAccountDiffModel]
-
-
-class StaffImport(BaseModel):
-    file_name: str = Field(max_length=255)
-    rows: list[StaffRowModel]
-    problem_nos: list[str] = []
-
-
-class StaffUploadOut(ORM):
-    id: int
-    uploaded_at: datetime
-    uploaded_by: str
-    file_name: str
-    added: int
-    changed: int
-    left: int
-    problems: int
-    total: int
 
 
 # ---------------------------------------------------------------- sign-in page tiles

@@ -1,7 +1,8 @@
-﻿"""Accounts belong to employees (or are marked not on the staff list); accounts without email."""
+﻿"""Creating accounts: an employee or a reason, 8-digit usernames; accounts without email."""
 import pytest
 
 from app.models import AuditLog
+from tests.staff_helpers import seed_csv
 
 HEADER = "Employee No. (new),Employee Name,Position / Job Title,Organization Unit/ Department,Sub Department," \
          "Work Location,Employee No. (old),Email\n"
@@ -9,8 +10,6 @@ L1 = "00070001,A,Clerk,Sales,North,Yangon,1001,a@pahtama.com\n"
 L2 = "00070002,B,Manager,Finance,,Yangon,1002,#N/A\n"
 L3 = "00070003,C,Driver,Logistics,,Mandalay,,c@pahtama.com\n"
 CSV_A = (HEADER + L1 + L2 + L3).encode()
-CSV_WITHOUT_00070002 = (HEADER + L1 + L3).encode()
-EMP = "/api/admin/employees"
 USERS = "/api/admin/users"
 
 
@@ -21,10 +20,7 @@ def admin_client(client, db_session):
 
 
 def imp(c, data):
-    pv = c.post(f"{EMP}/preview", files={"file": ("s.csv", data)}).json()
-    r = c.post(f"{EMP}/import", json={
-        "file_name": "s.csv", "rows": pv["rows"], "problem_nos": [p["employee_no"] for p in pv["problems"]]})
-    assert r.status_code == 200, r.text
+    seed_csv(data)
 
 
 def create(c, **kw):
@@ -92,51 +88,6 @@ def test_eight_digit_username_must_be_own_employee_no(admin_client):
     svc = create(admin_client, username="svc2", full_name="S", email="svc2@pahtama.com", not_staff_reason="t",
                  password="Temp-pass-1").json()
     assert admin_client.patch(f"{USERS}/{svc['id']}", json={"username": "00070001"}).status_code == 400
-
-
-def test_leaver_cannot_get_new_account(admin_client):
-    imp(admin_client, CSV_A)
-    imp(admin_client, CSV_WITHOUT_00070002)
-    r = create(admin_client, username="user.b", employee_no="00070002", password="Temp-pass-1")
-    assert r.status_code == 400 and r.json()["detail"] == "Not on the staff list"
-
-
-def test_link_and_mark_not_staff(admin_client):
-    imp(admin_client, CSV_A)
-    svc = create(admin_client, username="svc3", full_name="S", email="svc3@pahtama.com", not_staff_reason="temp",
-                 password="Temp-pass-1").json()
-    r = admin_client.post(f"{USERS}/{svc['id']}/employee", json={"employee_no": "00070003"})
-    assert r.status_code == 200, r.text
-    assert r.json()["employee_no"] == "00070003" and r.json()["not_staff_reason"] is None
-    assert r.json()["employee"]["name"] == "C"
-    # taken
-    other = create(admin_client, username="svc4", full_name="S", email="svc4@pahtama.com", not_staff_reason="t",
-                   password="Temp-pass-1").json()
-    assert admin_client.post(f"{USERS}/{other['id']}/employee", json={"employee_no": "00070003"}).status_code == 409
-    # unknown
-    assert admin_client.post(f"{USERS}/{other['id']}/employee", json={"employee_no": "00079999"}).status_code == 400
-    # exactly one of the two
-    assert admin_client.post(f"{USERS}/{other['id']}/employee", json={}).status_code == 422
-    # mark not staff: needs an email on the account
-    r = admin_client.post(f"{USERS}/{svc['id']}/employee", json={"not_staff_reason": "contractor"})
-    assert r.status_code == 200 and r.json()["employee_no"] is None and r.json()["not_staff_reason"] == "contractor"
-
-
-def test_cannot_mark_not_staff_without_email(admin_client):
-    imp(admin_client, CSV_A)
-    u = create(admin_client, username="user.b", employee_no="00070002", password="Temp-pass-1").json()
-    r = admin_client.post(f"{USERS}/{u['id']}/employee", json={"not_staff_reason": "x"})
-    assert r.status_code == 400
-
-
-def test_link_audited(admin_client, db_session):
-    imp(admin_client, CSV_A)
-    svc = create(admin_client, username="svc5", full_name="S", email="svc5@pahtama.com", not_staff_reason="t",
-                 password="Temp-pass-1").json()
-    admin_client.post(f"{USERS}/{svc['id']}/employee", json={"employee_no": "00070003"})
-    admin_client.post(f"{USERS}/{svc['id']}/employee", json={"not_staff_reason": "again"})
-    actions = {a.action for a in db_session.query(AuditLog).filter(AuditLog.target == "svc5")}
-    assert {"user.link_employee", "user.not_staff"} <= actions
 
 
 def test_create_audit_records_employee_or_reason(admin_client, db_session):

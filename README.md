@@ -114,18 +114,23 @@ SMTP_USE_TLS=true
 
 ## Staff list
 
-HR's staff list is kept in the portal (**Employees**, admins only) and is the source of truth for who works here. Uploaded files are not kept, only the rows.
+The `employees` table holds HR's staff list. It is used only for validation: choosing the employee when creating a user, signing in by Employee No., and checking who may request access. There is no Employees page and nothing is uploaded in the portal.
+
+**Loading and refreshing:** run this from `backend/` with the file HR sends (it can be run again whenever HR sends a new one):
+
+```
+python -m app.seed_staff <path-to-xlsx-or-csv>
+```
+
+It adds new employees and updates the details of existing ones. It never removes or flags anyone and links no accounts. A row with a problem is skipped (that employee stays as it was) and is printed with its row number, Employee No. and message (never names or emails). It prints `added N, updated N, unchanged N, problems N`, writes one `staff.seed` audit log entry, and exits non-zero if the file cannot be read.
 
 **The file:** `.xlsx` (first sheet only) or a UTF-8 CSV. A CSV that is not UTF-8 is read as Windows-1252, so non-Latin characters may be garbled; ask HR for `.xlsx` or UTF-8. Columns are matched ignoring case and repeated spaces: `Employee No. (new)`, `Employee Name`, `Position / Job Title`, `Organization Unit/ Department`, `Sub Department`, `Work Location`, `Employee No. (old)`, `Email` (a `No` column is ignored). Rows without an Employee No. are skipped.
-
-**Upload, preview, save:** **Upload staff list** shows what would be added, changed or left, and any problems; nothing changes until you save. A row with a problem leaves that employee unchanged. The list shows up to 1000 employees, with filters (all, has account, no account, no longer on the list) and the last uploads.
 
 **Rules**
 - The key is **Employee No. (new)**: exactly 8 digits, kept as text with leading zeros (`00070001`).
 - `#N/A` or a blank Email means no email. Emails are stored in lower case, must end with the allowed domain (`@pahtama.com`) and must be unique.
-- **Leavers** (on an earlier upload, not on the latest) are only flagged, never disabled automatically; disable the account yourself under *Leavers to review*.
 - An account without an email is allowed only when it is linked to an employee. An account for someone not on the list needs an email and a reason (`not_staff_reason`).
-- Accounts are linked to employees by email on upload, and an admin can link by hand. Auto-linking skips an email held by more than one employee. When a linked account's details differ from the list, the preview offers to update them.
+- Creating a user needs exactly one of an employee (picked from the table) or a reason for not being on the list (`not_staff_reason`). An account's employee is shown read-only on its page.
 - Users can sign in with their Employee No. instead of a username; the error stays "Invalid username or password". Tokens carry `employee_no` and `email` only when the account has them.
 - **Request access** takes an Employee No. or an email. The email on the staff list is always the one used, and a person not on the list gets "We couldn't find you on the staff list. Ask your manager or IT." (5 requests an hour per address still applies). Approving links an existing account to the employee, or creates one (username and temporary password) from the staff list's details.
 

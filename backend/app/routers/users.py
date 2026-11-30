@@ -11,7 +11,6 @@ from ..mailer import mail_configured, send_mail
 from ..models import Employee, Role, User
 from ..schemas import (
     AssignRolesRequest,
-    LinkEmployeeRequest,
     SystemAccess,
     UserCreate,
     UserDetail,
@@ -207,33 +206,6 @@ def update_user(user_id: int, body: UserUpdate, request: Request, db: DbSession 
     if user.username != old_username:
         changed += f" (username was {old_username})"
     audit(db, admin, "user.update", target=user.username, detail=changed, request=request)
-    db.commit()
-    return _detail(user)
-
-
-@router.post("/{user_id}/employee", response_model=UserDetail)
-def link_employee(user_id: int, body: LinkEmployeeRequest, request: Request, db: DbSession = Depends(get_db),
-                  admin: User = Depends(require_admin)):
-    """Link the account to an employee on the staff list, or mark it as not on the list (with a reason)."""
-    user = _get_user(db, user_id)
-    if body.employee_no:
-        employee = db.scalar(select(Employee).where(Employee.employee_no == body.employee_no))
-        if not employee or not employee.on_list:
-            raise HTTPException(400, "Not on the staff list")
-        holder = db.scalar(select(User).where(User.employee_no == employee.employee_no))
-        if holder and holder.id != user.id:
-            raise HTTPException(409, "This employee already has an account")
-        _check_username_vs_employee(user.username, employee.employee_no)
-        user.employee_no = employee.employee_no
-        user.not_staff_reason = None
-        audit(db, admin, "user.link_employee", target=user.username, detail=employee.employee_no, request=request)
-    else:
-        if not user.email:
-            raise HTTPException(400, "An account without an email must be linked to an employee")
-        _check_username_vs_employee(user.username, None)
-        user.employee_no = None
-        user.not_staff_reason = body.not_staff_reason
-        audit(db, admin, "user.not_staff", target=user.username, detail=body.not_staff_reason, request=request)
     db.commit()
     return _detail(user)
 

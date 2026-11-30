@@ -109,7 +109,6 @@ export interface Overview {
   failed_sign_ins_24h: number;
   sso_grants_24h: number;
   denied_24h: number;
-  leavers: number; // employees off the staff list whose account is still enabled
   systems: { id: number; name: string; is_active: boolean; role_count: number; member_count: number }[];
 }
 
@@ -226,40 +225,6 @@ export interface Employee {
   user_id: number | null;
   username: string | null;
   user_active: boolean | null;
-}
-
-export interface StaffRow {
-  employee_no: string;
-  name: string;
-  position: string;
-  department: string;
-  sub_department: string;
-  work_location: string;
-  old_employee_no: string | null;
-  email: string | null;
-}
-
-export interface StaffPreview {
-  file_name: string;
-  total: number;
-  rows: StaffRow[];
-  problems: { row: number; employee_no: string; message: string }[];
-  added: StaffRow[];
-  changed: { employee_no: string; name: string; field: string; old: string | null; new: string | null }[];
-  left: Employee[];
-  linked_accounts_differ: { user_id: number; username: string; field: string; account_value: string | null; list_value: string | null }[];
-}
-
-export interface StaffUpload {
-  id: number;
-  uploaded_at: string;
-  uploaded_by: string;
-  file_name: string;
-  added: number;
-  changed: number;
-  left: number;
-  problems: number;
-  total: number;
 }
 
 export function parseDate(value: string): Date {

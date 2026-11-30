@@ -1,10 +1,10 @@
-﻿"""Sign in with Employee No., the employee_no token claim, leavers on the overview."""
+﻿"""Sign in with Employee No. and the employee_no token claim."""
 import jwt
 from fastapi.testclient import TestClient
 from urllib.parse import parse_qs, urlparse
 
 from app.main import app
-from tests.test_staff_users import CSV_A, CSV_WITHOUT_00070002, admin_client, create, imp  # noqa: F401
+from tests.test_staff_users import CSV_A, admin_client, create, imp  # noqa: F401
 from tests.test_sso_flow import REDIRECT, authorize, first_sign_in, pkce
 
 
@@ -48,14 +48,3 @@ def test_token_has_employee_no_and_no_email(admin_client):
         assert claims["employee_no"] == "00070002" and "email" not in claims
         info = c.get("/oauth/userinfo", headers={"Authorization": f"Bearer {tokens['access_token']}"}).json()
         assert info["employee_no"] == "00070002" and "email" not in info
-
-
-def test_overview_counts_leavers(admin_client):
-    imp(admin_client, CSV_A)
-    assert admin_client.get("/api/admin/overview").json()["leavers"] == 0
-    assert create(admin_client, username="bee", employee_no="00070002", password="Temp-pass-1").status_code == 201
-    imp(admin_client, CSV_WITHOUT_00070002)
-    assert admin_client.get("/api/admin/overview").json()["leavers"] == 1
-
-
-
