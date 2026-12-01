@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-do
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { REQUESTS_CHANGED } from "../pages/admin/AccessRequestsPage";
+import { afterSignIn } from "../routeTiming";
 import { PahtamaMark } from "./BrandLogo";
 import Icon, { type IconName } from "./Icon";
 import { ThemePicker, ThemeToggle } from "./ThemeToggle";
@@ -41,6 +42,12 @@ export default function Layout() {
   const profileRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { setMenuOpen(false); setProfileOpen(false); }, [location.pathname]);
+
+  // Right after signing in, the first page appears at once and complete: no fade, blur or slide-in, and the sidebar
+  // logo already whole (no loading screen after sign-in). Page changes after that look as usual.
+  const [instantPath, setInstantPath] = useState(() => (afterSignIn.instantPage ? location.pathname : null));
+  useEffect(() => { afterSignIn.instantPage = false; }, []);
+  useEffect(() => { if (instantPath && location.pathname !== instantPath) setInstantPath(null); }, [location.pathname]);
 
   // The highlighted pill slides between menu items instead of jumping.
   const navRef = useRef<HTMLElement>(null);
@@ -105,7 +112,7 @@ export default function Layout() {
       <aside className="sidebar">
         <div className="sidebar-head">
           <Link to="/" className="brand" style={{ textDecoration: "none" }}>
-            <span className="brand-tile" title="Pahtama Group"><PahtamaMark size={30} /></span>
+            <span className="brand-tile" title="Pahtama Group"><PahtamaMark size={30} still={instantPath !== null} /></span>
             <span>Access Portal<small>Pahtama Group</small></span>
           </Link>
         </div>
@@ -209,7 +216,7 @@ export default function Layout() {
             )}
           </div>
         </header>
-        <main className="content" key={location.pathname}>
+        <main className={`content${location.pathname === instantPath ? " instant" : ""}`} key={location.pathname}>
           <div className="page-enter">
             <Outlet />
           </div>

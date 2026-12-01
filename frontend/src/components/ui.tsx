@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { formatDate, timeAgo } from "../api";
-import { routeTiming } from "../routeTiming";
 import Icon, { type IconName } from "./Icon";
 
 export function Alert({ kind = "error", children }: { kind?: "error" | "success" | "info"; children: ReactNode }) {
@@ -227,8 +226,7 @@ export function CountUp({ value, duration = 900 }: { value: number; duration?: n
   useEffect(() => {
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { setShown(value); return; }
     let raf = 0;
-    // Start counting when the page loader lifts, so the count is seen.
-    const start = Math.max(performance.now(), routeTiming.revealAt);
+    const start = performance.now();
     const tick = (t: number) => {
       const p = Math.max(0, Math.min(1, (t - start) / duration));
       setShown(Math.round(value * (1 - Math.pow(1 - p, 3))));

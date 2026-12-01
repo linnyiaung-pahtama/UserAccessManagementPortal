@@ -12,14 +12,27 @@ function greeting() {
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+// Loaded by the sign-in page while it still shows "Verifying…", so My Applications opens already filled in, with no
+// loading placeholder. Used once, by the next visit to this page.
+let preloaded: MyApplication[] | null = null;
+
+/** Load the signed-in person's applications ahead of opening this page. Never fails: on an error the page loads them. */
+export async function preloadMyApplications(): Promise<void> {
+  preloaded = await api.get<MyApplication[]>("/api/me/applications").catch(() => null);
+}
+
 export default function AppsPage() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
-  const [apps, setApps] = useState<MyApplication[] | null>(null);
+  const [apps, setApps] = useState<MyApplication[] | null>(preloaded);
   const [error, setError] = useState("");
   const q = params.get("q") ?? "";
 
   useEffect(() => {
+    if (preloaded) {
+      preloaded = null; // shown from the sign-in page's preload; later visits load fresh
+      return;
+    }
     api.get<MyApplication[]>("/api/me/applications").then(setApps).catch((e) => setError(errorMessage(e)));
   }, []);
 

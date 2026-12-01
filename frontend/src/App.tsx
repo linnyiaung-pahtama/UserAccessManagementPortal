@@ -1,7 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { RequireAuth } from "./auth";
 import Layout from "./components/Layout";
-import RouteLoader from "./components/RouteLoader";
 import AccessDeniedPage from "./pages/AccessDeniedPage";
 import AppsPage from "./pages/AppsPage";
 import ChangePasswordPage from "./pages/ChangePasswordPage";
@@ -18,8 +17,6 @@ import UsersPage from "./pages/admin/UsersPage";
 
 export default function App() {
   return (
-    <>
-    <RouteLoader />
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/request-access" element={<RequestAccessPage />} />
@@ -44,6 +41,5 @@ export default function App() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
-    </>
   );
 }

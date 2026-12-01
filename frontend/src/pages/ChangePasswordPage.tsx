@@ -3,9 +3,9 @@ import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { errorMessage } from "../api";
 import { useAuth } from "../auth";
 import AuthShell from "../components/AuthShell";
-import { SplashScreen } from "../components/RouteLoader";
 import Icon from "../components/Icon";
 import { Alert, PasswordInput, PasswordStrength } from "../components/ui";
+import { afterSignIn } from "../routeTiming";
 import { safeNext } from "./LoginPage";
 
 /**
@@ -33,10 +33,15 @@ export default function ChangePasswordPage() {
     if (done && toSystem && next) window.location.replace(next);
   }, [done, toSystem, next]);
 
-  if (loading) return <SplashScreen label="Checking your session" />;
+  if (loading) return null; // the session check takes a moment as the page starts; no loading screen meanwhile
   if (!user) return <Navigate to={`/login${next ? `?next=${encodeURIComponent(next)}` : ""}`} replace />;
-  // Nothing to change (or just changed): carry on to where they were going.
-  if (done) return toSystem ? <SplashScreen label="Continuing to your application" /> : <Navigate to={next || "/"} replace />;
+  // Nothing to change (or just changed): carry on to where they were going. On the way to a system, the form stays
+  // with "Continuing…" on its button until the browser leaves (no loading screen).
+  if (done && !toSystem) {
+    afterSignIn.instantPage = true;
+    return <Navigate to={next || "/"} replace />;
+  }
+  const continuing = done && toSystem;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -75,8 +80,10 @@ export default function ChangePasswordPage() {
           <PasswordInput value={confirm} onChange={setConfirm} autoComplete="new-password" required />
         </label>
         <PasswordStrength value={password} confirm={confirm} current={current} />
-        <button className="btn primary block large" disabled={busy}>
-          {busy ? <><span className="spinner light" /> Saving…</> : <>Save and continue <Icon name="arrowRight" /></>}
+        <button className="btn primary block large" disabled={busy || continuing}>
+          {continuing ? <><span className="spinner light" /> Continuing…</>
+            : busy ? <><span className="spinner light" /> Saving…</>
+            : <>Save and continue <Icon name="arrowRight" /></>}
         </button>
         <button type="button" className="btn ghost block" onClick={signOut} style={{ marginTop: 8 }}>
           <Icon name="logout" /> Sign out

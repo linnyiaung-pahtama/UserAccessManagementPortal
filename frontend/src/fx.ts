@@ -1,5 +1,5 @@
 // Page-wide pointer effects, attached once: a glow that follows the cursor across cards, a 3D tilt on
-// `.tilt` cards, and a ripple on buttons. Plus `burst()`, a small confetti pop used on successful sign-in.
+// `.tilt` cards, and a ripple on buttons. Plus `burst()`, a small confetti pop used when an access request is sent.
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 

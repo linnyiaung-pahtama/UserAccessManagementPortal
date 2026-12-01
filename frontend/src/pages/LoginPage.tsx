@@ -1,12 +1,13 @@
-import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { errorMessage } from "../api";
 import { useAuth } from "../auth";
 import AuthShell from "../components/AuthShell";
 import Icon from "../components/Icon";
 import { Alert, PasswordInput } from "../components/ui";
-import { burst } from "../fx";
 import { usePublicAppNames } from "../publicApps";
+import { afterSignIn } from "../routeTiming";
+import { preloadMyApplications } from "./AppsPage";
 
 const LAST_WORD = "every authorized app";
 
@@ -44,24 +45,28 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState(0); // 0 sign in, 1 verifying, 2 opening
-  const submitRef = useRef<HTMLButtonElement>(null);
 
-  function proceed() {
+  async function proceed(justSignedIn: boolean) {
     // OIDC requests continue on the backend, so they need a full page load.
-    if (fromSystem && next) window.location.assign(next);
-    else navigate(next || "/", { replace: true });
+    if (fromSystem && next) {
+      window.location.assign(next);
+      return;
+    }
+    const to = next || "/";
+    if (justSignedIn) {
+      // No loading screen after signing in: My Applications is loaded while "Verifying…" still shows, and the
+      // first page appears at once (see afterSignIn in routeTiming.ts).
+      if (to === "/" && !user?.must_change_password) await preloadMyApplications();
+      afterSignIn.instantPage = true;
+    }
+    navigate(to, { replace: true });
   }
 
+  // Signed in (or already signed in): go straight on, with no success animation or pause.
   useEffect(() => {
     if (loading || !user) return;
     setStep(2);
-    if (busy && submitRef.current) {
-      const r = submitRef.current.getBoundingClientRect();
-      burst(r.left + r.width / 2, r.top + r.height / 2);
-    }
-    // A short beat so the success burst and the "Open authorized app" step are visible before moving on.
-    const t = setTimeout(proceed, busy ? 750 : 0);
-    return () => clearTimeout(t);
+    void proceed(busy);
   }, [loading, user]);
 
   async function handleSubmit(e: FormEvent) {
@@ -115,7 +120,7 @@ export default function LoginPage() {
           Password
           <PasswordInput value={password} onChange={setPassword} autoComplete="current-password" required />
         </label>
-        <button className="btn primary block large" disabled={busy} ref={submitRef}>
+        <button className="btn primary block large" disabled={busy}>
           {busy ? <><span className="spinner light" /> Verifying…</> : <>Continue <Icon name="arrowRight" /></>}
         </button>
 
