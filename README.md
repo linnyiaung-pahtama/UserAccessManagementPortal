@@ -128,7 +128,7 @@ It adds new employees and updates the details of existing ones. It never removes
 
 **Rules**
 - The key is **Employee No. (new)**: exactly 8 digits, kept as text with leading zeros (`00070001`).
-- `#N/A` or a blank Email means no email. Emails are stored in lower case, must end with the allowed domain (`@pahtama.com`) and must be unique.
+- `#N/A` or a blank Email means no email. Emails are stored in lower case, must be valid addresses and must be unique. Any email domain is accepted; to allow only one domain (in the portal and in HR's file), set `ALLOWED_EMAIL_DOMAIN` (e.g. `pahtama.com`) in `backend/.env`.
 - An account without an email is allowed only when it is linked to an employee. An account for someone not on the list needs an email and a reason (`not_staff_reason`).
 - An existing account gets (or changes) its employee through the **Employee No.** field on its user page: the number must be on the staff list and not already used by another account; saving it clears the reason. Leaving it empty removes the link, except on an account without an email.
 - An account linked to an employee takes its **name and email from the staff list** (when it is created, linked, or approved from a request) and they can't be edited while it stays linked. Only accounts not on the staff list have a name and email of their own. Re-running the seed command does not update accounts that are already linked.

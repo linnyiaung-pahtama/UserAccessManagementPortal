@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, EMAIL_DOMAIN, errorMessage, generatePassword, parseDate, type Application, type Employee, type UserDetail } from "../../api";
+import { api, errorMessage, generatePassword, parseDate, type Application, type Employee, type UserDetail } from "../../api";
 import { useAuth } from "../../auth";
 import { useFeedback } from "../../components/feedback";
 import Icon from "../../components/Icon";
@@ -288,7 +288,7 @@ export default function UserDetailPage() {
               <span className="hint">
                 {user.employee_no
                   ? user.email ? "From the staff list." : "None on the staff list."
-                  : user.email ? "A new address must end in @" + EMAIL_DOMAIN + "." : "None yet. An address ending in @" + EMAIL_DOMAIN + " can be added."}
+                  : user.email ? "Where sign-in details and notices are sent." : "None yet. One can be added."}
               </span>
             </label>
             <label>

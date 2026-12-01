@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
-  api, EMAIL_DOMAIN, EMAIL_PATTERN, errorMessage, formatDate, generatePassword, parseDate,
+  api, errorMessage, formatDate, generatePassword, parseDate,
   type Application, type AuditEntry, type Employee, type UserDetail, type UserListItem,
 } from "../../api";
 import { EmployeePicker, SignInDetails } from "../../components/EmployeePicker";
@@ -465,9 +465,7 @@ export default function UsersPage() {
                     type="email"
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value.toLowerCase() })}
-                    placeholder={`name@${EMAIL_DOMAIN}`}
-                    pattern={EMAIL_PATTERN}
-                    title={`Use a company address ending in @${EMAIL_DOMAIN}`}
+                    placeholder="name@example.com"
                     required
                   />
                 ) : (
@@ -475,7 +473,7 @@ export default function UsersPage() {
                 )}
                 <span className="hint">
                   {notStaff
-                    ? `Company address only (@${EMAIL_DOMAIN}).`
+                    ? "Their sign-in details are sent here."
                     : employee?.email
                       ? "From the staff list."
                       : "No email on the staff list for this employee. The account is made without one; you pass the sign-in details on yourself."}

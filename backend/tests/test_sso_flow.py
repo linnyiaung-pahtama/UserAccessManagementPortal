@@ -316,7 +316,18 @@ def test_new_user_must_change_password_before_any_system(client: TestClient):
         assert urlparse(authorize(browser, "hr", pkce()[1]).headers["location"]).path == "/change-password"
 
 
-def test_user_email_must_be_company_domain(client: TestClient):
+def test_any_email_domain_by_default(client: TestClient):
+    r = client.post("/api/admin/users", json={"not_staff_reason": "contractor", "username": "outside.erin",
+                                              "full_name": "Erin Outside", "email": "Erin@Partner.example",
+                                              "password": "erin-temp-1"})
+    assert r.status_code == 201 and r.json()["email"] == "erin@partner.example"
+    assert client.patch(f"/api/admin/users/{r.json()['id']}", json={"email": "erin@gmail.com"}).status_code == 200
+
+
+def test_user_email_must_be_company_domain_when_set(client: TestClient, monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings, "allowed_email_domain", "pahtama.com")
+
     def create(email):
         return client.post("/api/admin/users", json={"not_staff_reason": "test", "username": email.split("@")[0], "full_name": "Erin Test",
                                                      "email": email, "password": "erin-temp-1"})

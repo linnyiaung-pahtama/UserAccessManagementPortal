@@ -34,8 +34,9 @@ class Settings(BaseSettings):
     admin_email: str = "admin@pahtama.com"
     admin_password: str | None = None
 
-    # Users created or edited in the portal must have an email at this company domain.
-    allowed_email_domain: str = "pahtama.com"
+    # Optional: when set (e.g. "pahtama.com"), every email in the portal and in HR's staff file must be at this domain.
+    # Empty (the default): any email domain is accepted.
+    allowed_email_domain: str = ""
 
     # Mail server for emailing admins about new access requests (mailer.py). Leave SMTP_HOST empty to send nothing:
     # requests still appear on the Access requests page.

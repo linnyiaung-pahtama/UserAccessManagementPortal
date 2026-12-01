@@ -47,11 +47,21 @@ def test_blank_rows_skipped_and_problems_reported():
         ["1", "00070003", "A", "", "", "", "", "", "a@pahtama.com"],
         ["", "", "", "", "", "", "", "", ""],
         ["2", "123", "B", "", "", "", "", "", "#N/A"],
-        ["3", "00070004", "C", "", "", "", "", "", "c@gmail.com"],
+        ["3", "00070004", "C", "", "", "", "", "", "c at pahtama.com"],
         ["4", "00070005", "D", "", "", "", "", "", "a@pahtama.com"]]))
     assert [r.employee_no for r in rows] == []  # 00070003 and 00070005 share an email
     assert {p.employee_no for p in problems} == {"00070003", "123", "00070004", "00070005"}
     assert {p.employee_no: p.row for p in problems}["123"] == 4  # header is line 1
+
+
+def test_email_domain_rule_is_optional(monkeypatch):
+    from app.config import settings
+    data = csv_bytes([["1", "00070007", "E", "", "", "", "", "", "e@partner.example"]])
+    rows, problems = parse_staff_file("s.csv", data)  # default: any domain
+    assert [r.email for r in rows] == ["e@partner.example"] and problems == []
+    monkeypatch.setattr(settings, "allowed_email_domain", "pahtama.com")
+    rows, problems = parse_staff_file("s.csv", data)
+    assert rows == [] and problems[0].message == "Email must end with @pahtama.com"
 
 
 def test_duplicate_employee_no_flags_every_row():

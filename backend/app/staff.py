@@ -110,7 +110,8 @@ def parse_staff_file(file_name: str, data: bytes) -> tuple[list[StaffRow], list[
         i = index.get(key)
         return line[i] if i is not None and i < len(line) else None
 
-    domain = "@" + settings.allowed_email_domain.lower()
+    allowed = settings.allowed_email_domain.strip().lower()  # empty: any domain
+    domain = "@" + allowed
     numbered: list[tuple[int, str, list]] = []
     problems: list[StaffProblem] = []
     for n, line in enumerate(lines[1:], start=2):
@@ -131,7 +132,10 @@ def parse_staff_file(file_name: str, data: bytes) -> tuple[list[StaffRow], list[
         email = _text(cell(line, "email")).lower()
         if email in ("", "#n/a"):
             email = None
-        elif not email.endswith(domain):
+        elif not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+            problems.append(StaffProblem(n, emp, "Email is not a valid address"))
+            continue
+        elif allowed and not email.endswith(domain):
             problems.append(StaffProblem(n, emp, f"Email must end with {domain}"))
             continue
         old = _employee_no(cell(line, "old_employee_no")) or None

@@ -16,7 +16,7 @@ from .models import AccessRequest, Application, AuditLog, Permission, Role, User
 from .security import hash_password, utcnow
 
 SHOWCASE_PASSWORD = "Demo@12345"
-D = settings.allowed_email_domain
+D = settings.allowed_email_domain or "pahtama.com"  # sample addresses' domain
 
 SYSTEMS = [
     ("Demand Planning", "demand-planning", "Forecasts, S&OP cycles and replenishment plans.",

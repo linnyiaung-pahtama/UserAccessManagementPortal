@@ -38,7 +38,8 @@ def test_request_approve_and_decline(client: TestClient, monkeypatch, db_session
 
         ask = lambda email, app_id=system["id"]: public.post(  # noqa: E731
             "/api/access-requests", json={"email": email, "application_id": app_id})
-        assert ask("someone@gmail.com").status_code == 400  # company addresses only
+        assert ask("someone@gmail.com").status_code == 404  # any domain is allowed, but they must be on the staff list
+        access_requests._recent.clear()  # that attempt counted towards the hourly limit
         assert ask("new.person@pahtama.com", 999999).status_code == 400  # not a system
         assert ask("new.person@pahtama.com").status_code == 202
         assert ask("New.Person@pahtama.com").status_code == 202  # same open request: no duplicate

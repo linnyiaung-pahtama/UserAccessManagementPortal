@@ -50,8 +50,9 @@ def _ensure_unique(db: DbSession, *, username: str | None = None, email: str | N
 
 
 def _check_domain(email: str) -> None:
-    domain = settings.allowed_email_domain.lower()
-    if email.rsplit("@", 1)[-1] != domain:
+    """Only when ALLOWED_EMAIL_DOMAIN is set: the email must be at that domain. Empty setting: any domain."""
+    domain = settings.allowed_email_domain.strip().lower()
+    if domain and email.rsplit("@", 1)[-1] != domain:
         raise HTTPException(400, f"Email must be a company address (@{domain})")
 
 

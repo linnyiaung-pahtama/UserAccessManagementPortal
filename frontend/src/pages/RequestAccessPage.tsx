@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, EMAIL_DOMAIN, errorMessage, type RequestableSystem } from "../api";
+import { api, errorMessage, type RequestableSystem } from "../api";
 import AuthShell from "../components/AuthShell";
 import Icon from "../components/Icon";
 import { Alert, SuccessCheck, SystemIcon } from "../components/ui";
@@ -19,7 +19,7 @@ export default function RequestAccessPage() {
   const backToLogin = next ? `/login?next=${encodeURIComponent(next)}` : "/login";
 
   const [systems, setSystems] = useState<RequestableSystem[] | null>(null);
-  const [who, setWho] = useState(""); // Employee No. (8 digits) or company email
+  const [who, setWho] = useState(""); // Employee No. (8 digits) or email
   const [systemId, setSystemId] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -101,13 +101,13 @@ export default function RequestAccessPage() {
             <Alert kind="info">No application takes access requests here at the moment. Please contact your IT administrator.</Alert>
           )}
           <label>
-            Employee No. or company email
+            Employee No. or email
             <div className="field-icon">
               <Icon name="user" size={16} />
               <input
                 value={who}
                 onChange={(e) => setWho(e.target.value)}
-                placeholder={`8-digit Employee No. or name@${EMAIL_DOMAIN}`}
+                placeholder="8-digit Employee No. or your email"
                 autoFocus
                 autoComplete="username"
                 required

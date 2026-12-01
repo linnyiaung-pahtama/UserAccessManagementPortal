@@ -10,7 +10,7 @@ HEADER = "Employee No. (new),Employee Name,Position / Job Title,Organization Uni
 L1 = "00070001,Person A,Clerk,Sales,North,Yangon,1001,a@pahtama.com\n"
 L2 = "00070002,Person B,Manager,Finance,,Yangon,1002,b@pahtama.com\n"
 L3 = "00070003,Person C,Driver,Logistics,,Mandalay,,c@pahtama.com\n"
-L3_BAD = "00070003,Person C,Driver,Logistics,,Mandalay,,c@gmail.com\n"
+L3_BAD = "00070003,Person C,Driver,Logistics,,Mandalay,,c.at.pahtama.com\n"  # not an email address
 CSV_A = (HEADER + L1 + L2 + L3).encode()
 
 
