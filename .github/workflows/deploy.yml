@@ -1,9 +1,10 @@
-# Deploys to the AWS test server on every push to main (and from the Actions tab: "Run workflow").
+# Deploys to the AWS TEST server on every push to the test branch (and from the Actions tab: "Run workflow").
 # The server key in AWS_DEPLOY_KEY can only run "deploy uam" there (/usr/local/bin/pg-deploy), nothing else.
-name: Deploy to AWS
+# Production is deployed from main by deploy-production.yml.
+name: Deploy to AWS test
 on:
   push:
-    branches: [main]
+    branches: [test]
   workflow_dispatch:
 concurrency: deploy-aws
 jobs:
@@ -11,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Deploy on the AWS server
+      - name: Deploy on the AWS test server
         env:
           KEY: ${{ secrets.AWS_DEPLOY_KEY }}
           KNOWN_HOSTS: ${{ secrets.AWS_KNOWN_HOSTS }}
