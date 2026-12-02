@@ -78,6 +78,10 @@ export default function ApplicationsPage() {
         subtitle="Connected applications that sign users in through the portal, each with its own roles and permissions."
         actions={
           <>
+            <a className="btn" href="/api/admin/integration-guide" download
+               title="The guide for app owners (and their Claude Code) on connecting an app to UAM">
+              <Icon name="download" /> Integration guide
+            </a>
             <button className="btn" onClick={() => setShowTiles(true)} disabled={!apps}>
               <Icon name="monitor" /> Sign-in page tiles
             </button>

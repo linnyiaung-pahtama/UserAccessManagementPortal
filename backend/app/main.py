@@ -11,7 +11,8 @@ from .config import settings
 from .cors import WebOriginsCORS
 from .database import SessionLocal, create_schema
 from .models import AuthorizationCode, PortalSession, RefreshToken, User
-from .routers import access_requests, applications, audit, auth, employees, oauth, overview, sign_in_tiles, users
+from .routers import (access_requests, applications, audit, auth, employees, integration_guide, oauth, overview,
+                      sign_in_tiles, users)
 from .security import hash_password, new_token, signing_keys, utcnow
 
 log = logging.getLogger("uam")
@@ -51,6 +52,7 @@ app.add_middleware(WebOriginsCORS)
 app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(applications.router)
+app.include_router(integration_guide.router)
 app.include_router(audit.router)
 app.include_router(employees.router)
 app.include_router(overview.router)
