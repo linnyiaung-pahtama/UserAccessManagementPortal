@@ -1,4 +1,4 @@
-"""Seeding the employees table from HR's file: adds and updates only, never removes, never links accounts."""
+"""Seeding the employee_profiles table from HR's file: adds and updates only, never removes, never links accounts."""
 import pytest
 
 from app.models import AuditLog, Employee, User

@@ -1,4 +1,4 @@
-"""Load or refresh the employees table from HR's staff list (.xlsx or .csv).
+"""Load or refresh the employee_profiles table from HR's staff list (.xlsx or .csv).
 
     python -m app.seed_staff <path-to-xlsx-or-csv>        (run from backend/)
 

@@ -1,4 +1,4 @@
-"""The employees table (seeded from HR's staff list): search it, e.g. to pick an employee for a new account."""
+"""The employee_profiles table (seeded from HR's staff list): search it, e.g. to pick an employee for a new account."""
 from fastapi import APIRouter, Depends
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session as DbSession

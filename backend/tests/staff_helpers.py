@@ -1,4 +1,4 @@
-"""Seed the employees table in tests the way the seed command does (no upload endpoint exists any more)."""
+"""Seed the employee_profiles table in tests the way the seed command does (no upload endpoint exists any more)."""
 
 
 def seed_csv(data: bytes, file_name: str = "s.csv"):

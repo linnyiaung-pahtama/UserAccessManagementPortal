@@ -220,7 +220,7 @@ class AuditLog(Base):
 class Employee(Base):
     """A person on the staff list (seeded from HR's Excel sheet with app.seed_staff). employee_no is the key: 8 digits, as text."""
 
-    __tablename__ = "employees"
+    __tablename__ = "employee_profiles"  # was "employees"; create_schema renames old databases
 
     id: Mapped[int] = mapped_column(primary_key=True)
     employee_no: Mapped[str] = mapped_column(Unicode(8), unique=True, index=True)

@@ -42,6 +42,7 @@ class Base(DeclarativeBase):
 def create_schema() -> None:
     """Create missing tables, then add columns introduced after a database was created.
     (create_all() never alters existing tables. Use Alembic once the schema changes regularly.)"""
+    _rename_tables()  # before create_all, or it would create the new names empty
     Base.metadata.create_all(engine)
     added = [  # (table, column, definition per database type)
         ("applications", "web_origins", {"sqlite": "JSON DEFAULT '[]'", "postgresql": "JSON NOT NULL DEFAULT '[]'",
@@ -83,6 +84,39 @@ def create_schema() -> None:
             if not email["nullable"]:
                 with engine.begin() as conn:
                     conn.execute(text(f"ALTER TABLE {table} ALTER COLUMN email DROP NOT NULL"))
+
+
+def _rename_tables() -> None:
+    """Tables renamed after databases already existed: (old name, new name, [(old index, new index)]).
+    Rows are kept; runs only while the old table exists and the new one doesn't."""
+    renamed = [
+        ("employees", "employee_profiles", [("ix_employees_employee_no", "ix_employee_profiles_employee_no"),
+                                            ("ix_employees_email", "ix_employee_profiles_email")]),
+    ]
+    dialect = engine.dialect.name
+    for old, new, indexes in renamed:
+        tables = set(inspect(engine).get_table_names())
+        if old not in tables or new in tables:
+            continue
+        with engine.begin() as conn:
+            if dialect == "mssql":
+                conn.execute(text(f"EXEC sp_rename '{old}', '{new}'"))
+                for old_ix, new_ix in indexes:
+                    conn.execute(text(f"IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = '{old_ix}') "
+                                      f"EXEC sp_rename '{new}.{old_ix}', '{new_ix}', 'INDEX'"))
+                continue
+            conn.execute(text(f"ALTER TABLE {old} RENAME TO {new}"))
+            if dialect == "postgresql":
+                for old_ix, new_ix in indexes:
+                    conn.execute(text(f"ALTER INDEX IF EXISTS {old_ix} RENAME TO {new_ix}"))
+                conn.execute(text(f"ALTER INDEX IF EXISTS {old}_pkey RENAME TO {new}_pkey"))
+                conn.execute(text(f"ALTER SEQUENCE IF EXISTS {old}_id_seq RENAME TO {new}_id_seq"))
+            elif dialect == "sqlite":  # SQLite can't rename an index: recreate it under the new name
+                for old_ix, new_ix in indexes:
+                    column = old_ix.removeprefix(f"ix_{old}_")
+                    unique = "UNIQUE " if column == "employee_no" else ""
+                    conn.execute(text(f"DROP INDEX IF EXISTS {old_ix}"))
+                    conn.execute(text(f"CREATE {unique}INDEX IF NOT EXISTS {new_ix} ON {new} ({column})"))
 
 
 def get_db():

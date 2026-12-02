@@ -114,7 +114,7 @@ SMTP_USE_TLS=true
 
 ## Staff list
 
-The `employees` table holds HR's staff list. It is used only for validation: choosing the employee when creating a user, signing in by Employee No., and checking who may request access. There is no Employees page and nothing is uploaded in the portal.
+The `employee_profiles` table holds HR's staff list. It is used only for validation: choosing the employee when creating a user, signing in by Employee No., and checking who may request access. There is no Employees page and nothing is uploaded in the portal.
 
 **Loading and refreshing:** run this from `backend/` with the file HR sends (it can be run again whenever HR sends a new one):
 

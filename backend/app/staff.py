@@ -1,4 +1,4 @@
-"""Reading the staff list HR sends (.xlsx or .csv) and seeding the employees table from it."""
+"""Reading the staff list HR sends (.xlsx or .csv) and seeding the employee_profiles table from it."""
 import csv
 import io
 import re

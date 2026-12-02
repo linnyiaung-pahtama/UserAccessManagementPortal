@@ -28,7 +28,7 @@ def client():
 
 @pytest.fixture()
 def db_session(client):
-    """A session on the test database; rows it adds to users/employees/access_requests are
+    """A session on the test database; rows it adds to users/employee_profiles/access_requests are
     removed afterwards."""
     from app.database import SessionLocal
     from app.models import AccessRequest, Employee, User
