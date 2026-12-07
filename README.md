@@ -92,7 +92,7 @@ People sign in with their **email or Employee No.** (usernames are display names
 
 When an admin creates a user or resets their password, the portal emails them what to sign in with, the temporary password, and the sign-in address (with the mail server set below; otherwise the admin page says to tell them yourself). They must choose their own password at the next sign-in.
 
-**Forgot password:** the sign-in page links to `/forgot-password`. The user enters their email or Employee No. and gets a reset link at the account's email (single-use, valid 30 minutes, at most one email per account per minute; the answer is the same whether or not the account exists). Choosing a new password there signs them out everywhere. Without a mail server the page says to contact IT.
+**Forgot password:** the sign-in page links to `/forgot-password`. The user enters their email (only an email: accounts without one ask IT) and gets a reset link there (single-use, valid 30 minutes, at most one email per account per minute; the answer is the same whether or not the account exists). Choosing a new password there signs them out everywhere. Without a mail server the page says to contact IT.
 
 A user can sign in to a system only if they hold **at least one** of its roles. Otherwise the portal shows "Access denied" and no token is issued.
 

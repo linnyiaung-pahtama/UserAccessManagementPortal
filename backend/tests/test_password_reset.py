@@ -51,7 +51,7 @@ def test_admin_reset_without_mail_server_says_not_emailed(client: TestClient):
 
 
 def test_forgot_password_without_mail_server_is_unavailable(client: TestClient):
-    r = client.post("/api/auth/forgot-password", json={"login": "admin@pahtama.com"})
+    r = client.post("/api/auth/forgot-password", json={"email": "admin@pahtama.com"})
     assert r.status_code == 503
 
 
@@ -66,18 +66,21 @@ def test_forgot_password_flow(client: TestClient, monkeypatch):
             assert browser.post("/api/auth/login", json={"username": "forgot.mya@pahtama.com", "password": "first-pass-1"}).status_code == 200
 
             # Unknown accounts get the same answer, and no email.
-            assert browser.post("/api/auth/forgot-password", json={"login": "nobody@pahtama.com"}).status_code == 204
-            assert browser.post("/api/auth/forgot-password", json={"login": "forgot.mya"}).status_code == 204  # username
+            assert browser.post("/api/auth/forgot-password", json={"email": "nobody@pahtama.com"}).status_code == 204
+            assert sent == []
+            # Only an email is taken: a username or an Employee No. is refused, and nothing is sent.
+            assert browser.post("/api/auth/forgot-password", json={"email": "forgot.mya"}).status_code == 422
+            assert browser.post("/api/auth/forgot-password", json={"email": "00070001"}).status_code == 422
             assert sent == []
 
-            assert browser.post("/api/auth/forgot-password", json={"login": " Forgot.Mya@Pahtama.com "}).status_code == 204
+            assert browser.post("/api/auth/forgot-password", json={"email": " Forgot.Mya@Pahtama.com "}).status_code == 204
             assert len(sent) == 1
             to, subject, body = sent[0]
             assert to == ["forgot.mya@pahtama.com"] and subject == "Reset your Access Portal password"
             token = re.search(r"/reset-password\?token=(\S+)", body).group(1)
 
             # Asking again within a minute sends nothing more; the first link still works.
-            assert browser.post("/api/auth/forgot-password", json={"login": "forgot.mya@pahtama.com"}).status_code == 204
+            assert browser.post("/api/auth/forgot-password", json={"email": "forgot.mya@pahtama.com"}).status_code == 204
             assert len(sent) == 1
 
             assert browser.post("/api/auth/reset-password", json={"token": "wrong", "new_password": "brand-new-9"}).status_code == 400
@@ -104,7 +107,7 @@ def test_expired_reset_link_is_refused(client: TestClient, monkeypatch):
     assert client.post("/api/auth/login", json=ADMIN).status_code == 200
     user = _make(client, "forgot.old")
     try:
-        assert client.post("/api/auth/forgot-password", json={"login": "forgot.old@pahtama.com"}).status_code == 204
+        assert client.post("/api/auth/forgot-password", json={"email": "forgot.old@pahtama.com"}).status_code == 204
         token = re.search(r"token=(\S+)", sent[0]).group(1)
         with SessionLocal() as db:
             row = db.query(PasswordResetToken).filter_by(user_id=user["id"]).one()

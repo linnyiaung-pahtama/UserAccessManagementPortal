@@ -32,7 +32,8 @@ class ChangePasswordRequest(BaseModel):
 
 
 class ForgotPasswordRequest(BaseModel):
-    login: str = Field(min_length=1, max_length=255)  # email or Employee No.
+    # Email only: the link goes to that address, so asking by Employee No. isn't offered.
+    email: str = Field(min_length=3, max_length=255, pattern=r"^\s*[^@\s]+@[^@\s]+\s*$")
 
 
 class ResetPasswordRequest(BaseModel):

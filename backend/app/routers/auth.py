@@ -112,10 +112,10 @@ def forgot_password(body: ForgotPasswordRequest, request: Request, background: B
     so the form can't be used to find out who has one."""
     if not mail_configured():
         raise HTTPException(503, "Password reset by email isn't available yet. Please contact IT.")
-    login_name = body.login.strip()
-    user = _find_by_login(db, login_name)
-    if user is None or not user.is_active or not user.email:
-        audit(db, None, "password.reset_request_unknown", target=login_name, request=request)
+    email = body.email.strip().lower()
+    user = db.scalar(select(User).where(User.email == email))  # emails are stored in lower case
+    if user is None or not user.is_active:
+        audit(db, None, "password.reset_request_unknown", target=email, request=request)
         db.commit()
         return
     now = utcnow()

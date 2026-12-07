@@ -8,7 +8,7 @@ import { Alert } from "../components/ui";
 /** "Forgot password?": a reset link is emailed to the account's address. The answer is the same whether or not
  *  an account exists, so the page can't be used to find out who has one. */
 export default function ForgotPasswordPage() {
-  const [login, setLogin] = useState("");
+  const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
@@ -18,7 +18,7 @@ export default function ForgotPasswordPage() {
     setError("");
     setBusy(true);
     try {
-      await api.post("/api/auth/forgot-password", { login: login.trim() });
+      await api.post("/api/auth/forgot-password", { email: email.trim() });
       setSent(true);
     } catch (err) {
       setError(errorMessage(err));
@@ -33,18 +33,19 @@ export default function ForgotPasswordPage() {
         <h2>Forgot password</h2>
         {sent ? (
           <Alert kind="success">
-            If an account matches, a reset link is on its way to the account's email. It works once, for 30 minutes.
+            If an account has this email, a reset link is on its way to it. It works once, for 30 minutes.
             Check your spam folder if it doesn't arrive.
           </Alert>
         ) : (
           <>
-            <p>Enter your email or Employee No. We'll email you a link to choose a new password.</p>
+            <p>Enter your email. We'll send you a link to choose a new password.</p>
+            <p className="hint">No email on your account? Ask IT to reset your password.</p>
             <Alert>{error}</Alert>
             <label>
-              Email or Employee No.
+              Email
               <div className="field-icon">
-                <Icon name="user" size={16} />
-                <input value={login} onChange={(e) => setLogin(e.target.value)} autoFocus autoComplete="username" required placeholder="name@pahtama.com or 00070001" />
+                <Icon name="mail" size={16} />
+                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus autoComplete="email" required placeholder="name@pahtama.com" />
               </div>
             </label>
             <button className="btn primary block large" disabled={busy}>
