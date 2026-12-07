@@ -10,6 +10,7 @@ os.environ.update(
     ISSUER="http://testserver",
     FRONTEND_URL="http://testserver",
     ADMIN_USERNAME="admin",
+    ADMIN_EMAIL="admin@pahtama.com",  # the tests sign in as admin with this
     ADMIN_PASSWORD="test-admin-pass",
     FRONTEND_DIST=f"{_tmp}/no-dist",
 )

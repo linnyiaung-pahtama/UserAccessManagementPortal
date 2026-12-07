@@ -21,7 +21,7 @@ REDIRECT = "http://dept.local/callback"
 
 @pytest.fixture()
 def admin_client(client, db_session):
-    assert client.post("/api/auth/login", json={"username": "admin", "password": "test-admin-pass"}).status_code == 200
+    assert client.post("/api/auth/login", json={"username": "admin@pahtama.com", "password": "test-admin-pass"}).status_code == 200
     seed_csv(CSV)
     return client
 

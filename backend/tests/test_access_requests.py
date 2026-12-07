@@ -24,7 +24,7 @@ def test_request_approve_and_decline(client: TestClient, monkeypatch, db_session
                         lambda to, subject, body: mails.append((to, subject)) or bodies.append(body) or True)
     access_requests._recent.clear()
 
-    assert client.post("/api/auth/login", json={"username": "admin", "password": "test-admin-pass"}).status_code == 200
+    assert client.post("/api/auth/login", json={"username": "admin@pahtama.com", "password": "test-admin-pass"}).status_code == 200
     system = client.post("/api/admin/applications", json={"name": "Req System", "redirect_uris": [REDIRECT]}).json()
     client.patch(f"/api/admin/applications/{system['id']}", json={"allow_access_requests": True})
     viewer = client.post(f"/api/admin/applications/{system['id']}/roles", json={"name": "viewer"}).json()
@@ -64,9 +64,10 @@ def test_request_approve_and_decline(client: TestClient, monkeypatch, db_session
     assert approved["username"] == "new.person" and approved["current_roles"] == ["viewer"]
     user = client.get(f"/api/admin/users/{approved['user_id']}").json()
     assert user["must_change_password"] is True and user["role_ids"] == [viewer["id"]]
-    # The requester is emailed their username and temporary password, with where to sign in.
+    # The requester is emailed what to sign in with and the temporary password, with where to sign in.
     assert mails[-1] == (["new.person@pahtama.com"], "Your access to Req System is approved")
-    assert "Username: new.person" in bodies[-1] and "Temporary password: temp-pass-1" in bodies[-1]
+    assert "Email: new.person@pahtama.com" in bodies[-1] and "Employee No.: 00880000" in bodies[-1]
+    assert "Temporary password: temp-pass-1" in bodies[-1]
     assert client.post(f"/api/admin/access-requests/{rid}/decline").status_code == 409  # already handled
 
     with TestClient(app) as public:
@@ -80,7 +81,7 @@ def test_request_approve_and_decline(client: TestClient, monkeypatch, db_session
     assert second["application_name"] == "Req Other" and second["username"] == "new.person"
     done = client.post(f"/api/admin/access-requests/{second['id']}/approve", json={"role_id": other_role["id"]}).json()
     assert mails[-1] == (["new.person@pahtama.com"], "Your access to Req Other is approved")
-    assert "existing account (new.person)" in bodies[-1] and "password" not in bodies[-1].lower()
+    assert "existing account (your email or Employee No.)" in bodies[-1] and "password" not in bodies[-1].lower()
     assert sorted(done["current_roles"]) == ["user"]
     assert len(client.get(f"/api/admin/users/{done['user_id']}").json()["role_ids"]) == 2
 
@@ -106,7 +107,7 @@ def test_requests_are_rate_limited(client: TestClient, monkeypatch, db_session):
     _staff(db_session, *[f"limit{i}@pahtama.com" for i in range(6)])
     monkeypatch.setattr(access_requests, "send_mail", lambda *a: True)
     access_requests._recent.clear()
-    assert client.post("/api/auth/login", json={"username": "admin", "password": "test-admin-pass"}).status_code == 200
+    assert client.post("/api/auth/login", json={"username": "admin@pahtama.com", "password": "test-admin-pass"}).status_code == 200
     system = client.post("/api/admin/applications", json={"name": "Req Limit", "redirect_uris": [REDIRECT]}).json()
     client.patch(f"/api/admin/applications/{system['id']}", json={"allow_access_requests": True})
     with TestClient(app) as public:
@@ -126,7 +127,7 @@ def test_only_systems_that_allow_requests_are_offered(client: TestClient, monkey
     _staff(db_session, "closed.person@pahtama.com")
     monkeypatch.setattr(access_requests, "send_mail", lambda *a: True)
     access_requests._recent.clear()
-    assert client.post("/api/auth/login", json={"username": "admin", "password": "test-admin-pass"}).status_code == 200
+    assert client.post("/api/auth/login", json={"username": "admin@pahtama.com", "password": "test-admin-pass"}).status_code == 200
     shut = client.post("/api/admin/applications", json={"name": "Req Closed", "redirect_uris": [REDIRECT]}).json()
     assert shut["allow_access_requests"] is False  # off unless an admin turns it on
     try:

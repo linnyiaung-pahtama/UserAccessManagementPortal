@@ -23,7 +23,7 @@ def admin_client(client, db_session, monkeypatch):
     mails = []
     monkeypatch.setattr(access_requests, "send_mail", lambda to, subject, body: mails.append((to, subject)) or True)
     client.mails = mails
-    assert client.post("/api/auth/login", json={"username": "admin", "password": "test-admin-pass"}).status_code == 200
+    assert client.post("/api/auth/login", json={"username": "admin@pahtama.com", "password": "test-admin-pass"}).status_code == 200
     yield client
     access_requests._recent.clear()
 

@@ -167,7 +167,7 @@ def _welcome_email(user: User, password: str) -> str:
     """The new account's sign-in details, and the systems they were given (with each one's address)."""
     lines = [
         f"Hello {user.display_name},", "", "An account was created for you in the company Access Portal.", "",
-        f"  Username: {user.username}", f"  Email: {user.email}", f"  Temporary password: {password}", "",
+        *_sign_in_lines(user), f"  Temporary password: {password}", "",
         f"Sign in here: {settings.frontend_url}/login", "",
         "You will be asked to choose your own password the first time you sign in.",
     ]
@@ -182,14 +182,36 @@ def _welcome_email(user: User, password: str) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _sign_in_lines(user: User) -> list[str]:
+    """What they sign in with: their email or Employee No. (usernames don't sign in)."""
+    names, lines = [], []
+    if user.email:
+        names.append("your email")
+        lines.append(f"  Email: {user.email}")
+    if user.employee_no:
+        names.append("Employee No.")
+        lines.append(f"  Employee No.: {user.employee_no}")
+    return [f"Sign in with {' or '.join(names)}:", *lines]
+
+
+def _reset_email(user: User, password: str) -> str:
+    return "\n".join([
+        f"Hello {user.display_name},", "", "An administrator reset your Access Portal password.", "",
+        *_sign_in_lines(user), f"  Temporary password: {password}", "",
+        f"Sign in here: {settings.frontend_url}/login", "",
+        "You will be asked to choose your own password when you sign in.",
+        "If you didn't expect this, contact IT.",
+    ]) + "\n"
+
+
 @router.get("/{user_id}", response_model=UserDetail)
 def get_user(user_id: int, db: DbSession = Depends(get_db), _: User = Depends(require_admin)):
     return _detail(_get_user(db, user_id))
 
 
 @router.patch("/{user_id}", response_model=UserDetail)
-def update_user(user_id: int, body: UserUpdate, request: Request, db: DbSession = Depends(get_db),
-                admin: User = Depends(require_admin)):
+def update_user(user_id: int, body: UserUpdate, request: Request, background: BackgroundTasks,
+                db: DbSession = Depends(get_db), admin: User = Depends(require_admin)):
     user = _get_user(db, user_id)
     data = body.model_dump(exclude_unset=True, exclude_none=True)
     if user.id == admin.id and (data.get("is_active") is False or data.get("is_admin") is False):
@@ -233,7 +255,8 @@ def update_user(user_id: int, body: UserUpdate, request: Request, db: DbSession 
     if user.employee_no != old_employee_no or "username" in data:
         _check_username_vs_employee(data.get("username", user.username), user.employee_no)
     if "username" in data and data["username"] != user.username:
-        # Sign-in uses the new name from now on. (PAF links people by email, Project Hub by user id: unaffected.)
+        # Only the displayed name changes: people sign in with their email or Employee No.
+        # (PAF links people by email, Project Hub by user id: unaffected.)
         _ensure_unique(db, username=data["username"], exclude_id=user.id)
         _check_username_vs_employee(data["username"], user.employee_no)
         user.username = data["username"]
@@ -264,7 +287,13 @@ def update_user(user_id: int, body: UserUpdate, request: Request, db: DbSession 
         changed += f" (Employee No. {old_employee_no or 'none'} -> {user.employee_no or 'none'})"
     audit(db, admin, "user.update", target=user.username, detail=changed, request=request)
     db.commit()
-    return _detail(user)
+    # A password reset by an admin is emailed to the user (not when admins reset their own).
+    emailed = False
+    if "password" in data and user.id != admin.id and user.email:
+        background.add_task(send_mail, [user.email], "Your Access Portal password was reset",
+                            _reset_email(user, data["password"]))
+        emailed = mail_configured()
+    return _detail(user).model_copy(update={"emailed": emailed})
 
 
 @router.delete("/{user_id}", status_code=204)

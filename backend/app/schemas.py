@@ -22,12 +22,21 @@ class ORM(BaseModel):
 # ---------------------------------------------------------------- auth
 
 class LoginRequest(BaseModel):
-    username: str = Field(min_length=1, max_length=255)  # username or email
+    username: str = Field(min_length=1, max_length=255)  # email or Employee No. (field name kept for clients)
     password: str = Field(min_length=1, max_length=200)
 
 
 class ChangePasswordRequest(BaseModel):
     current_password: str
+    new_password: str = Field(min_length=8, max_length=72)
+
+
+class ForgotPasswordRequest(BaseModel):
+    login: str = Field(min_length=1, max_length=255)  # email or Employee No.
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=200)
     new_password: str = Field(min_length=8, max_length=72)
 
 
@@ -59,7 +68,7 @@ class UserOut(ORM):
 
 class UserDetail(UserOut):
     role_ids: list[int]
-    emailed: bool = False  # after creating: whether their sign-in details are being emailed (a mail server is set)
+    emailed: bool = False  # after creating or a password reset: whether the user is being emailed (mail server set)
 
 
 class SystemAccess(BaseModel):

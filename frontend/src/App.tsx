@@ -4,9 +4,11 @@ import Layout from "./components/Layout";
 import AccessDeniedPage from "./pages/AccessDeniedPage";
 import AppsPage from "./pages/AppsPage";
 import ChangePasswordPage from "./pages/ChangePasswordPage";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import LoginPage from "./pages/LoginPage";
 import ProfilePage from "./pages/ProfilePage";
 import RequestAccessPage from "./pages/RequestAccessPage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
 import AccessRequestsPage from "./pages/admin/AccessRequestsPage";
 import ApplicationDetailPage from "./pages/admin/ApplicationDetailPage";
 import ApplicationsPage from "./pages/admin/ApplicationsPage";
@@ -22,6 +24,8 @@ export default function App() {
       <Route path="/request-access" element={<RequestAccessPage />} />
       <Route path="/access-denied" element={<AccessDeniedPage />} />
       <Route path="/change-password" element={<ChangePasswordPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route
         element={
           <RequireAuth>

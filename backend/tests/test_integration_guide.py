@@ -7,7 +7,7 @@ GUIDE = "/api/admin/integration-guide"
 
 
 def test_admin_downloads_guide(client):
-    assert client.post("/api/auth/login", json={"username": "admin", "password": "test-admin-pass"}).status_code == 200
+    assert client.post("/api/auth/login", json={"username": "admin@pahtama.com", "password": "test-admin-pass"}).status_code == 200
     r = client.get(GUIDE)
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("text/markdown")

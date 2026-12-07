@@ -97,7 +97,7 @@ def main() -> None:
     password = seed_password()
 
     with httpx.Client(base_url=settings.issuer, timeout=10) as api:
-        r = api.post("/api/auth/login", json={"username": settings.admin_username, "password": settings.admin_password})
+        r = api.post("/api/auth/login", json={"username": settings.admin_email, "password": settings.admin_password})
         r.raise_for_status()
 
         apps = {a["client_id"]: a for a in api.get("/api/admin/applications").json()}

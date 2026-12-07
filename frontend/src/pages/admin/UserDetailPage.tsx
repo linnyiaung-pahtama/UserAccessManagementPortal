@@ -82,7 +82,7 @@ export default function UserDetailPage() {
     if (username !== user.username) {
       const ok = await confirm({
         title: `Change username to "${username}"?`,
-        message: <>They'll sign in as <strong>{username}</strong> from now on; <strong>{user.username}</strong> stops working.</>,
+        message: <>The account will show as <strong>{username}</strong> instead of <strong>{user.username}</strong>. They still sign in with their email or Employee No.</>,
         confirmLabel: "Change username",
       });
       if (!ok) return;
@@ -103,7 +103,9 @@ export default function UserDetailPage() {
     try {
       const u = await api.patch<UserDetail>(`/api/admin/users/${id}`, body);
       load(u);
-      toast(password ? "Saved. Password reset and all sessions signed out." : "Account saved");
+      toast(!password ? "Account saved"
+        : u.emailed ? "Saved. Password reset, emailed to the user, and all sessions signed out."
+        : "Saved. Password reset and all sessions signed out. No email was sent: give them the new password yourself.");
     } catch (err) {
       setProfileError(errorMessage(err));
     }
@@ -265,7 +267,7 @@ export default function UserDetailPage() {
                 pattern="[A-Za-z0-9._\-]{3,100}"
                 title="3–100 letters, digits, dots, underscores or dashes"
               />
-              <span className="hint">What they sign in with. Changing it doesn't sign them out.</span>
+              <span className="hint">The account's name in the portal. People sign in with their email or Employee No., not this.</span>
             </label>
             <label>
               Full name
@@ -288,7 +290,7 @@ export default function UserDetailPage() {
               <span className="hint">
                 {user.employee_no
                   ? user.email ? "From the staff list." : "None on the staff list."
-                  : user.email ? "Where sign-in details and notices are sent." : "None yet. One can be added."}
+                  : user.email ? "They sign in with it. Sign-in details and notices are sent here." : "None yet. One can be added."}
               </span>
             </label>
             <label>
@@ -334,7 +336,7 @@ export default function UserDetailPage() {
                 minLength={8}
                 maxLength={72}
               />
-              <span className="hint">Leave blank to keep the current password. Resetting signs the user out everywhere, and they must choose a new one at their next sign-in.</span>
+              <span className="hint">Leave blank to keep the current password. Resetting emails the new password to the user, signs them out everywhere, and they must choose their own at their next sign-in.</span>
             </label>
             <label className="switch">
               <input type="checkbox" checked={profile.is_active} disabled={isSelf} onChange={(e) => setProfile({ ...profile, is_active: e.target.checked })} />

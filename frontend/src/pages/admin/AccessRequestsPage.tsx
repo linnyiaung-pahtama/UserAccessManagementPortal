@@ -82,7 +82,7 @@ export default function AccessRequestsPage() {
       const told = approving.user_id
         ? done.emailed ? "They're emailed." : "Mail isn't set up: let them know yourself."
         : done.emailed
-          ? "Their username and temporary password are emailed to them."
+          ? "Their sign-in details and temporary password are emailed to them."
           : "Mail isn't set up: give them their username and temporary password yourself.";
       if (!approving.user_id && !approving.email) {
         setCreated({ username: done.username ?? form.username, employeeNo: approving.employee_no, name: approving.employee_name ?? "", password: form.password });
@@ -275,7 +275,7 @@ export default function AccessRequestsPage() {
                     maxLength={72}
                     required
                   />
-                  <span className="hint">It's emailed to them with their username (when they have an email and mail is set up). They choose their own the first time they sign in.</span>
+                  <span className="hint">It's emailed to them with what to sign in with (when they have an email and mail is set up). They choose their own the first time they sign in.</span>
                 </label>
               </>
             )}

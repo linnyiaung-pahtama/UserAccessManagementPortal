@@ -110,7 +110,7 @@ export default function LoginPage() {
         </p>
         <Alert>{error}</Alert>
         <label>
-          Username, email or Employee No.
+          Email or Employee No.
           <div className="field-icon">
             <Icon name="user" size={16} />
             <input value={username} onChange={(e) => setUsername(e.target.value)} autoFocus autoComplete="username" required placeholder="name@pahtama.com or 00070001" />
@@ -120,6 +120,9 @@ export default function LoginPage() {
           Password
           <PasswordInput value={password} onChange={setPassword} autoComplete="current-password" required />
         </label>
+        <p className="auth-forgot">
+          <Link to="/forgot-password">Forgot password?</Link>
+        </p>
         <button className="btn primary block large" disabled={busy}>
           {busy ? <><span className="spinner light" /> Verifying…</> : <>Continue <Icon name="arrowRight" /></>}
         </button>

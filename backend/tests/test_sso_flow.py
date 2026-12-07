@@ -40,7 +40,7 @@ def authorize(c: TestClient, client_id: str, challenge: str, nonce: str = "n-1")
 
 
 def test_full_sso_flow(client: TestClient):
-    assert login(client, "admin", "test-admin-pass").status_code == 200
+    assert login(client, "admin@pahtama.com", "test-admin-pass").status_code == 200
 
     # Admin registers a system with roles and a user.
     created = client.post("/api/admin/applications", json={
@@ -61,14 +61,14 @@ def test_full_sso_flow(client: TestClient):
 
     # Alice signs in to the portal in her own browser.
     with TestClient(app) as browser:
-        assert login(browser, "alice", "wrong-password").status_code == 401
+        assert login(browser, "alice@pahtama.com", "wrong-password").status_code == 401
 
         # Not signed in yet -> sent to the portal login page.
         verifier, challenge = pkce()
         r = authorize(browser, "hr", challenge)
         assert r.status_code == 302 and urlparse(r.headers["location"]).path == "/login"
 
-        first_sign_in(browser, "alice", "alice-pass-1")
+        first_sign_in(browser, "alice@pahtama.com", "alice-pass-1")
 
         # Signed in but no role in HR -> access denied, no code.
         r = authorize(browser, "hr", challenge)
@@ -194,7 +194,7 @@ def test_permissions_flow_into_tokens(client: TestClient):
     client.put(f"/api/admin/users/{bob['id']}/roles", json={"role_ids": [clerk["id"]]})
 
     with TestClient(app) as browser:
-        first_sign_in(browser, "bob", "bob-pass-12")
+        first_sign_in(browser, "bob@pahtama.com", "bob-pass-12")
         verifier, challenge = pkce()
         loc = authorize(browser, "fin", challenge).headers["location"]
         code = parse_qs(urlparse(loc).query)["code"][0]
@@ -287,7 +287,7 @@ def test_new_user_must_change_password_before_any_system(client: TestClient):
     client.put(f"/api/admin/users/{dana['id']}/roles", json={"role_ids": [hr["roles"][0]["id"]]})
 
     with TestClient(app) as browser:
-        assert login(browser, "dana", "dana-temp-1").json()["must_change_password"] is True
+        assert login(browser, "dana@pahtama.com", "dana-temp-1").json()["must_change_password"] is True
         _, challenge = pkce()
         r = authorize(browser, "hr", challenge)  # sent to the portal's change-password page, not the system
         loc = urlparse(r.headers["location"])
@@ -312,7 +312,7 @@ def test_new_user_must_change_password_before_any_system(client: TestClient):
     client.patch(f"/api/admin/users/{dana['id']}", json={"password": "dana-reset-1"})
     assert client.get(f"/api/admin/users/{dana['id']}").json()["must_change_password"] is True
     with TestClient(app) as browser:
-        login(browser, "dana", "dana-reset-1")
+        login(browser, "dana@pahtama.com", "dana-reset-1")
         assert urlparse(authorize(browser, "hr", pkce()[1]).headers["location"]).path == "/change-password"
 
 
@@ -353,7 +353,7 @@ def test_silent_sign_in_prompt_none():
         assert r.headers["location"].startswith(REDIRECT) and q["error"] == ["login_required"] and q["state"] == ["st"]
 
         # Signed in but no role in HR: access_denied goes back to the system, not the portal page.
-        assert login(browser, "bob", "bob-pass-12-mine").status_code == 200
+        assert login(browser, "bob@pahtama.com", "bob-pass-12-mine").status_code == 200
         r = browser.get("/oauth/authorize", params=params, follow_redirects=False)
         q = parse_qs(urlparse(r.headers["location"]).query)
         assert r.headers["location"].startswith(REDIRECT) and q["error"] == ["access_denied"]
@@ -395,7 +395,7 @@ def test_web_origins_cors_and_public_client(client: TestClient):
         "not_staff_reason": "test", "username": "carol", "full_name": "Test carol", "email": "carol@pahtama.com", "password": "carol-pass-1"}).json()
     client.put(f"/api/admin/users/{carol['id']}/roles", json={"role_ids": [role["id"]]})
     with TestClient(app) as browser:
-        first_sign_in(browser, "carol", "carol-pass-1")
+        first_sign_in(browser, "carol@pahtama.com", "carol-pass-1")
         verifier, challenge = pkce()
         r = browser.get("/oauth/authorize", params={
             "client_id": "spa", "redirect_uri": spa_redirect, "response_type": "code", "scope": "openid",
@@ -420,7 +420,7 @@ def test_code_challenge_method_defaults_to_s256():
     """Apps may send just client_id, redirect_uri, state and code_challenge."""
     verifier, challenge = pkce()
     with TestClient(app) as browser:
-        login(browser, "carol", "carol-pass-1-mine")  # created (and changed) in test_web_origins_cors_and_public_client
+        login(browser, "carol@pahtama.com", "carol-pass-1-mine")  # created (and changed) in test_web_origins_cors_and_public_client
         r = browser.get("/oauth/authorize", params={
             "client_id": "spa", "redirect_uri": "http://spa.example.com/", "state": "s",
             "code_challenge": challenge}, follow_redirects=False)
@@ -439,7 +439,7 @@ def test_discovery(client: TestClient):
 
 
 def test_role_and_permission_names_are_lowercase(client: TestClient):
-    assert client.post("/api/auth/login", json={"username": "admin", "password": "test-admin-pass"}).status_code == 200
+    assert client.post("/api/auth/login", json={"username": "admin@pahtama.com", "password": "test-admin-pass"}).status_code == 200
     sys_ = client.post("/api/admin/applications", json={"name": "Case Sys", "redirect_uris": [REDIRECT]}).json()
     base = f"/api/admin/applications/{sys_['id']}"
 

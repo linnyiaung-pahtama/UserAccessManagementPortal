@@ -88,7 +88,11 @@ pytest
 3. **Permissions tab:** add the permissions the system's code checks (e.g. `invoices.view`, `invoices.approve`), then tick which roles grant each one in the role × permission grid.
 4. **Users → user → System access.** Tick the roles the user should have in each system. The page previews the permissions the user will end up with before you save.
 
-When an admin creates a user, the portal emails them their username, email, temporary password, and the sign-in address (with the mail server set below; otherwise the admin page says to tell them yourself). They must choose their own password at the first sign-in.
+People sign in with their **email or Employee No.** (usernames are display names only and don't sign in).
+
+When an admin creates a user or resets their password, the portal emails them what to sign in with, the temporary password, and the sign-in address (with the mail server set below; otherwise the admin page says to tell them yourself). They must choose their own password at the next sign-in.
+
+**Forgot password:** the sign-in page links to `/forgot-password`. The user enters their email or Employee No. and gets a reset link at the account's email (single-use, valid 30 minutes, at most one email per account per minute; the answer is the same whether or not the account exists). Choosing a new password there signs them out everywhere. Without a mail server the page says to contact IT.
 
 A user can sign in to a system only if they hold **at least one** of its roles. Otherwise the portal shows "Access denied" and no token is issued.
 
@@ -134,7 +138,7 @@ It adds new employees and updates the details of existing ones. It never removes
 - An account linked to an employee takes its **name and email from the staff list** (when it is created, linked, or approved from a request) and they can't be edited while it stays linked. Only accounts not on the staff list have a name and email of their own. Re-running the seed command does not update accounts that are already linked.
 - Every account has an optional **department** (`users.department`). A linked account's is the employee's department from the staff list and is locked like its name and email; an account not on the staff list may be given one of the staff list's departments (`GET /api/admin/employees/departments`), or none. The Users page can filter and export by department.
 - Creating a user needs exactly one of an employee (picked from the table) or a reason for not being on the list (`not_staff_reason`). An account's employee is shown read-only on its page.
-- Users can sign in with their Employee No. instead of a username; the error stays "Invalid username or password". Tokens carry `employee_no` and `email` only when the account has them.
+- Users sign in with their email or Employee No.; the error is "Invalid email, Employee No. or password" either way. Tokens carry `employee_no` and `email` only when the account has them.
 - **Request access** takes an Employee No. or an email. The email on the staff list is always the one used, and a person not on the list gets "We couldn't find you on the staff list. Ask your manager or IT." (5 requests an hour per address still applies). Approving links an existing account to the employee, or creates one (username and temporary password) from the staff list's details.
 
 ## Integrating a system

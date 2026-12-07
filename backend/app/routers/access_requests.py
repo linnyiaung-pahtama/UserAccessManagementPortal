@@ -24,7 +24,7 @@ from ..schemas import (
     RoleChoice,
 )
 from ..security import hash_password, utcnow
-from .users import _check_domain, _check_username_vs_employee, _ensure_unique
+from .users import _check_domain, _check_username_vs_employee, _ensure_unique, _sign_in_lines
 
 public = APIRouter(prefix="/api/access-requests", tags=["access requests"])
 router = APIRouter(prefix="/api/admin/access-requests", tags=["admin: access requests"])
@@ -237,14 +237,14 @@ def approve(request_id: int, body: AccessRequestApprove, request: Request, backg
         body_text = (
             f"Hello {user.display_name},\n\nYour request for access to {app.name} has been approved. "
             "An account was created for you:\n\n"
-            f"  Username: {user.username}\n  Temporary password: {body.password}\n\n"
-            f"Sign in here: {_sign_in_link(app)}\n\n"
-            "You will be asked to choose your own password the first time you sign in.\n"
+            + "\n".join(_sign_in_lines(user)) + f"\n  Temporary password: {body.password}\n\n"
+            + f"Sign in here: {_sign_in_link(app)}\n\n"
+            + "You will be asked to choose your own password the first time you sign in.\n"
         )
     else:
         body_text = (
             f"Hello {user.display_name},\n\nYour request for access to {app.name} has been approved. Sign in with your existing "
-            f"account ({user.username}):\n\n{_sign_in_link(app)}\n"
+            f"account (your email{' or Employee No.' if user.employee_no else ''}):\n\n{_sign_in_link(app)}\n"
         )
     to = email
     if to:

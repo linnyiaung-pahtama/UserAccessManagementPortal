@@ -7,7 +7,7 @@ REDIRECT = "http://tiles.local/callback"
 
 
 def test_admin_chooses_sign_in_tiles(client: TestClient):
-    assert client.post("/api/auth/login", json={"username": "admin", "password": "test-admin-pass"}).status_code == 200
+    assert client.post("/api/auth/login", json={"username": "admin@pahtama.com", "password": "test-admin-pass"}).status_code == 200
     a, b, c = (client.post("/api/admin/applications", json={"name": f"Tile {n}", "redirect_uris": [REDIRECT]}).json()
                for n in ("A", "B", "C"))
     assert a["sign_in_tile"] is None  # not on the sign-in page until an admin picks it

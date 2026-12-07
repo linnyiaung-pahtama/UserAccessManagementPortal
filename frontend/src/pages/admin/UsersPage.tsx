@@ -433,7 +433,7 @@ export default function UsersPage() {
                 <label>
                   Employee No.
                   <input value={employee?.employee_no ?? ""} disabled />
-                  <span className="hint">From the staff list. They can sign in with it too.</span>
+                  <span className="hint">From the staff list. They can sign in with it, or with their email.</span>
                 </label>
               )}
               <label>
@@ -491,7 +491,7 @@ export default function UsersPage() {
               maxLength={72}
               required
             />
-            <span className="hint">It's emailed to them with their username (when they have an email and mail is set up). It's temporary: they must choose their own the first time they sign in.</span>
+            <span className="hint">It's emailed to them with what to sign in with (when they have an email and mail is set up). It's temporary: they must choose their own the first time they sign in.</span>
           </label>
           <div className="span-2">
             <div className="label">System access <span className="muted small">(optional; you can change it later)</span></div>

@@ -18,7 +18,7 @@ def test_sign_in_with_employee_no(admin_client, client):
 
 def test_unknown_employee_no_same_error(client):
     r = client.post("/api/auth/login", json={"username": "09999999", "password": "x"})
-    assert r.status_code == 401 and r.json()["detail"] == "Invalid username or password"
+    assert r.status_code == 401 and r.json()["detail"] == "Invalid email, Employee No. or password"
 
 
 def test_token_has_employee_no_and_no_email(admin_client):
@@ -35,7 +35,7 @@ def test_token_has_employee_no_and_no_email(admin_client):
     assert "employee_no" in c.get("/.well-known/openid-configuration").json()["claims_supported"]
 
     with TestClient(app) as browser:
-        first_sign_in(browser, "bee", "Temp-pass-1")
+        first_sign_in(browser, "00070002", "Temp-pass-1")
         verifier, challenge = pkce()
         r = authorize(browser, hr["client_id"], challenge)
         code = parse_qs(urlparse(r.headers["location"]).query)["code"][0]

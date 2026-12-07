@@ -156,6 +156,19 @@ class PortalSession(Base):
     user: Mapped[User] = relationship()
 
 
+class PasswordResetToken(Base):
+    """A "forgot password" link: emailed to the user, single-use, short-lived. Only the hash is stored."""
+
+    __tablename__ = "password_reset_tokens"
+
+    token_hash: Mapped[str] = mapped_column(Unicode(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+
+    user: Mapped[User] = relationship()
+
+
 class AuthorizationCode(Base):
     __tablename__ = "authorization_codes"
 
