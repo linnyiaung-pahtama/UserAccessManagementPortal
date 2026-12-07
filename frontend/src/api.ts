@@ -24,7 +24,11 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
   // Backend unreachable: the dev server's proxy answers 500 with an empty body; a gateway answers 502-504.
-  if ((res.status === 500 && !text.trim()) || (res.status >= 502 && res.status <= 504)) throw new ApiError(res.status, SERVER_DOWN);
+  // A 503 from the portal itself carries its own message (e.g. "password reset by email isn't available"): show that.
+  const fromPortal = data?.detail != null;
+  if ((res.status === 500 && !text.trim()) || (res.status >= 502 && res.status <= 504 && !fromPortal)) {
+    throw new ApiError(res.status, SERVER_DOWN);
+  }
   if (!res.ok) {
     let message = data?.detail ?? res.statusText;
     if (Array.isArray(message)) {
