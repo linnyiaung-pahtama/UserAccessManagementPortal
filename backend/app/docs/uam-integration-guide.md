@@ -203,6 +203,7 @@ ID token and access token (both signed, 15 minutes):
 | `preferred_username` | UAM username (can be changed by an admin, so don't use it as a key) |
 | `email` | the person's email, **only when the account has one** (some staff have none; any domain is possible) |
 | `employee_no` | 8-digit Employee No. from HR's staff list, **only when the account is linked to it** |
+| `department` | the person's department, **only when the account has one** (from HR's staff list for a linked account; otherwise set by a UAM admin). Read it from the token instead of asking people or storing your own copy |
 | `roles` | the person's role names in **your** app, e.g. `["approver"]` |
 | `permissions` | the permission names those roles grant in **your** app, e.g. `["promotion.view", "promotion.approve"]` |
 | `auth_time`, `nonce` | ID token only |
@@ -212,7 +213,7 @@ ID token and access token (both signed, 15 minutes):
 
 ### Identity rules
 
-- Key app data by `sub`. Show `name`. Never require `email` or `employee_no`.
+- Key app data by `sub`. Show `name`. Never require `email`, `employee_no` or `department`.
 - Keep as little personal data as possible: don't copy UAM's user list into the app. If the app must remember people
   (for example who created a record), store `sub` and, if needed for display, the `name` from the token.
 

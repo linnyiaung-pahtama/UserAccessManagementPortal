@@ -73,7 +73,7 @@ def discovery():
         "scopes_supported": sorted(SUPPORTED_SCOPES),
         "token_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post", "none"],
         "code_challenge_methods_supported": ["S256"],
-        "claims_supported": ["sub", "name", "preferred_username", "email", "employee_no", "roles", "permissions", "auth_time", "nonce"],
+        "claims_supported": ["sub", "name", "preferred_username", "email", "employee_no", "department", "roles", "permissions", "auth_time", "nonce"],
     }
 
 
@@ -199,12 +199,15 @@ def _authenticate_client(request: Request, db: DbSession, client_id: str | None,
 
 
 def _optional_identity(user: User) -> dict:
-    """Claims that exist only when the account has them (staff may have no email)."""
+    """Claims that exist only when the account has them (staff may have no email, or no department)."""
     claims = {}
     if user.email is not None:
         claims["email"] = user.email
     if user.employee_no is not None:
         claims["employee_no"] = user.employee_no
+    if user.department:
+        # The staff list's for a linked account, otherwise the one an admin chose (from the list's departments).
+        claims["department"] = user.department
     return claims
 
 
