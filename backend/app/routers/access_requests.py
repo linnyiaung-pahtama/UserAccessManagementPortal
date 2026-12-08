@@ -31,8 +31,11 @@ router = APIRouter(prefix="/api/admin/access-requests", tags=["admin: access req
 
 STATUSES = ("open", "approved", "declined")
 
-# At most this many requests per hour from one address (the page is public). In memory: a restart resets it.
-LIMIT_PER_HOUR = 5
+# The page is public, so requests are limited per hour: per person (the Employee No. or email they enter), and per
+# address with a much higher cap, since the whole office reaches the portal from one public address. In memory: a
+# restart resets both.
+LIMIT_PER_PERSON_PER_HOUR = 5
+LIMIT_PER_ADDRESS_PER_HOUR = 100
 _recent: dict[str, deque[float]] = defaultdict(deque)
 
 
@@ -52,14 +55,20 @@ def _find_employee(db: DbSession, employee_no: str | None, email: str | None) ->
     return None
 
 
-def _rate_limited(ip: str) -> bool:
+def _rate_limited(ip: str, who: str) -> bool:
+    """Whether this address or this person has used up the hour; if neither has, the attempt counts for both."""
     now = time.monotonic()
-    hits = _recent[ip]
-    while hits and now - hits[0] > 3600:
-        hits.popleft()
-    if len(hits) >= LIMIT_PER_HOUR:
+    for key in list(_recent):  # drop attempts older than an hour, and keys left empty (small: a few per hour)
+        hits = _recent[key]
+        while hits and now - hits[0] > 3600:
+            hits.popleft()
+        if not hits:
+            del _recent[key]
+    buckets = ((f"ip:{ip}", LIMIT_PER_ADDRESS_PER_HOUR), (f"who:{who}", LIMIT_PER_PERSON_PER_HOUR))
+    if any(len(_recent.get(key, ())) >= limit for key, limit in buckets):
         return True
-    hits.append(now)
+    for key, _ in buckets:
+        _recent[key].append(now)
     return False
 
 
@@ -83,7 +92,7 @@ def create_request(body: AccessRequestCreate, request: Request, background: Back
     if not app or not app.is_active or not app.allow_access_requests:
         raise HTTPException(400, "Choose a system from the list")
     ip = request.client.host if request.client else ""
-    if _rate_limited(ip):
+    if _rate_limited(ip, body.employee_no or email or ""):
         raise HTTPException(429, "Too many requests. Please try again later.")
 
     employee = _find_employee(db, body.employee_no, email)

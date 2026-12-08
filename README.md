@@ -103,7 +103,7 @@ People without access click **Request access** under the sign-in form, enter the
 - **Approve:** with no account for that email yet, enter a username (suggested from the email) and a temporary password, and choose a role: the account is created and gets the role, and must change its password at first sign-in. With an existing account, just choose the role to add. The person is emailed: a new account gets its username, **temporary password**, and where to sign in (the system's launch URL); an existing one gets the system and its username.
 - **Decline:** closes the request, with an optional reason. The person is emailed that it was declined, with the reason if there is one.
 
-The public page answers the same whether or not an account exists, ignores a repeat of an open request or a request for access the person already has, and accepts at most 5 requests an hour from one address. Requests, approvals and declines are in the audit log.
+The public page answers the same whether or not an account exists, ignores a repeat of an open request or a request for access the person already has, and accepts at most 5 requests an hour for one person (the Employee No. or email entered) and 100 an hour from one address (the whole office shares one public address). Requests, approvals and declines are in the audit log.
 
 **Email (optional):** set the mail server in `backend/.env`: every active admin is emailed about each new request, and the requester about the decision. Without `SMTP_HOST`, nothing is sent, and the admin page says so after each decision (then tell the person yourself).
 
@@ -139,7 +139,7 @@ It adds new employees and updates the details of existing ones. It never removes
 - Every account has an optional **department** (`users.department`). A linked account's is the employee's department from the staff list and is locked like its name and email; an account not on the staff list may be given one of the staff list's departments (`GET /api/admin/employees/departments`), or none. The Users page can filter and export by department.
 - Creating a user needs exactly one of an employee (picked from the table) or a reason for not being on the list (`not_staff_reason`). An account's employee is shown read-only on its page.
 - Users sign in with their email or Employee No.; the error is "Invalid email, Employee No. or password" either way. Tokens carry `employee_no`, `email` and `department` only when the account has them.
-- **Request access** takes an Employee No. or an email. The email on the staff list is always the one used, and a person not on the list gets "We couldn't find you on the staff list. Ask your manager or IT." (5 requests an hour per address still applies). Approving links an existing account to the employee, or creates one (username and temporary password) from the staff list's details.
+- **Request access** takes an Employee No. or an email. The email on the staff list is always the one used, and a person not on the list gets "We couldn't find you on the staff list. Ask your manager or IT." (the hourly limits still apply: 5 per person, 100 per address). Approving links an existing account to the employee, or creates one (username and temporary password) from the staff list's details.
 
 ## Integrating a system
 

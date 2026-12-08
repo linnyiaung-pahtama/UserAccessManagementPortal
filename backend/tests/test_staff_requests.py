@@ -129,8 +129,8 @@ def test_needs_employee_no_or_email(admin_client, system):
 
 def test_not_found_counts_toward_rate_limit(admin_client, system):
     codes = [ask(admin_client, system, employee_no="09999999").status_code
-             for _ in range(access_requests.LIMIT_PER_HOUR + 1)]
-    assert codes == [404] * access_requests.LIMIT_PER_HOUR + [429]
+             for _ in range(access_requests.LIMIT_PER_PERSON_PER_HOUR + 1)]
+    assert codes == [404] * access_requests.LIMIT_PER_PERSON_PER_HOUR + [429]
 
 
 def test_duplicate_open_request_not_repeated(admin_client, system):

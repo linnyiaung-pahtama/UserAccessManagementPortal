@@ -103,19 +103,32 @@ def test_request_approve_and_decline(client: TestClient, monkeypatch, db_session
         client.delete(f"/api/admin/applications/{a['id']}")
 
 
-def test_requests_are_rate_limited(client: TestClient, monkeypatch, db_session):
-    _staff(db_session, *[f"limit{i}@pahtama.com" for i in range(6)])
+def test_requests_are_rate_limited_per_person_and_per_address(client: TestClient, monkeypatch, db_session):
+    many = access_requests.LIMIT_PER_PERSON_PER_HOUR + 3
+    _staff(db_session, *[f"limit{i}@pahtama.com" for i in range(many)])
     monkeypatch.setattr(access_requests, "send_mail", lambda *a: True)
     access_requests._recent.clear()
     assert client.post("/api/auth/login", json={"username": "admin@pahtama.com", "password": "test-admin-pass"}).status_code == 200
     system = client.post("/api/admin/applications", json={"name": "Req Limit", "redirect_uris": [REDIRECT]}).json()
     client.patch(f"/api/admin/applications/{system['id']}", json={"allow_access_requests": True})
-    with TestClient(app) as public:
-        codes = [public.post("/api/access-requests", json={"email": f"limit{i}@pahtama.com", "application_id": system["id"]}).status_code
-                 for i in range(access_requests.LIMIT_PER_HOUR + 1)]
-    assert codes[:-1] == [202] * access_requests.LIMIT_PER_HOUR and codes[-1] == 429
-    access_requests._recent.clear()
-    client.delete(f"/api/admin/applications/{system['id']}")
+    ask = lambda email: public.post(  # noqa: E731
+        "/api/access-requests", json={"email": email, "application_id": system["id"]}).status_code
+    try:
+        with TestClient(app) as public:
+            # Many people behind one address (the office): each is let through.
+            assert [ask(f"limit{i}@pahtama.com") for i in range(many)] == [202] * many
+            # One person trying again and again is stopped, with or without capitals.
+            access_requests._recent.clear()
+            codes = [ask("Limit0@pahtama.com") for _ in range(access_requests.LIMIT_PER_PERSON_PER_HOUR + 1)]
+            assert codes == [202] * access_requests.LIMIT_PER_PERSON_PER_HOUR + [429]
+            assert ask("limit1@pahtama.com") == 202  # someone else from the same address still can
+            # And one address has a cap of its own, however many people it tries.
+            access_requests._recent.clear()
+            monkeypatch.setattr(access_requests, "LIMIT_PER_ADDRESS_PER_HOUR", 3)
+            assert [ask(f"limit{i}@pahtama.com") for i in range(4)] == [202, 202, 202, 429]
+    finally:
+        access_requests._recent.clear()
+        client.delete(f"/api/admin/applications/{system['id']}")
 
 
 def test_mail_is_off_without_a_mail_server():
